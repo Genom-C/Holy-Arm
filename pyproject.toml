@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "holy-arm"
+version = "0.1.0"
+description = "Holy Arm -- the blessed assembly language for ARM 32/64: linear keys, atomic rites, built-in Witness"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "GPL-3.0-or-later" }
+authors = [{ name = "Genom-C" }]
+keywords = ["arm", "assembly", "language", "simulator", "safety", "linear-types"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Compilers",
+    "Topic :: Software Development :: Embedded Systems",
+]
+
+[project.scripts]
+ha = "holyarm.cli:main"
+
+[tool.setuptools]
+packages = ["holyarm"]
