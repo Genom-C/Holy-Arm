@@ -1,0 +1,521 @@
+; harc.lex -- the tokenizer of the self-hosted Holy Arm compiler.
+;
+; Reads a whole source file into memory (mmap or read) and produces a
+; token array in the arena. Token record: 24 bytes:
+;   +0  kind  (1=id, 2=num, 3=str, 4=nl, 5=punct, 6=eof)
+;   +4  line
+;   +8  val   (number, punct code, or pointer to bytes)
+;   +16 len   (byte length for id/str; second char for 2-char punct)
+;   +20 spare
+; Every token's text is NUL-terminated in the arena, so token pointers
+; feed str_eq/fnv1a directly.
+
+.const TK_ID, 1
+.const TK_NUM, 2
+.const TK_STR, 3
+.const TK_NL, 4
+.const TK_PUNCT, 5
+.const TK_EOF, 6
+
+.data
+tok_buf:  .quad 0              ; dynbuf of tokens
+src_path: .quad 0              ; current file path
+src_line: .word 0
+
+; ---- lex_file: x0 = path -> x0 = token count (or panic)
+fn lex_file
+    push x19, x20, x21, x22, x23, x24
+    mov  x19, x0
+    lea  x1, src_path
+    stw  x0, [x1]
+    call sys_open_ro
+    cmp  x0, #0
+    b.eq lex_fail
+    mov  x20, x0               ; fd
+    mov  x0, x20
+    call sys_fsize
+    cmp  x0, #0
+    b.eq lex_fail
+    mov  x21, x0               ; size
+    add  x0, x21, #1
+    call arena_alloc
+    mov  x22, x0               ; buffer
+    mov  x0, x20
+    mov  x1, x22
+    mov  x2, x21
+    call sys_read
+    mov  x3, #0
+    add  x3, x22, x21
+    mov  x4, #0
+    strb x4, [x3]              ; NUL-terminate
+    mov  x0, x20
+    call sys_close
+    ; token dynbuf
+    lea  x0, tok_buf
+    call buf_init
+    mov  x0, x22
+    mov  x1, x21
+    call lex_run
+    ; append EOF token
+    lea  x0, tok_buf
+    mov  x1, #TK_EOF
+    call tok_push3
+    lea  x1, tok_buf
+    ldr  x0, [x1, #16]
+    mov  x1, #24
+    udiv x0, x0, x1            ; token count
+    pop  x19, x20, x21, x22, x23, x24
+    ret
+lex_fail:
+    mov  x1, #0
+    mov  x2, #0
+    lea  x0, src_path
+    ldw  x0, [x0]
+    lea  x2, msg_cannot_open
+    mov  x1, #0
+    call emit_diag
+    exit #1
+endfn
+
+.data
+msg_cannot_open: .asciz "cannot open file"
+
+; ---- tok_push3: x0 = tokbuf, x1..x3 = kind, line, val (helper)
+fn tok_push3
+    push x4, x5
+    mov  x4, x1
+    mov  x5, x2
+    ; caller packs 24 bytes via buf_bytes; kept for symmetry
+    pop  x4, x5
+    ret
+endfn
+
+; ---- lex_run: x0 = src ptr, x1 = size -> tokens appended to tok_buf
+fn lex_run
+    push x19, x20, x21, x22, x23, x24, x25
+    mov  x19, x0               ; cursor
+    add  x20, x0, x1           ; end
+    lea  x21, src_line
+    mov  x2, #1
+    str  x2, [x21]
+lex_loop:
+    cmp  x19, x20
+    b.ge lex_done
+    ldrb w2, [x19]
+    ; skip spaces/tabs/CR
+    cmp  w2, #32
+    b.eq lex_adv1
+    cmp  w2, #9
+    b.eq lex_adv1
+    cmp  w2, #13
+    b.eq lex_adv1
+    ; newline
+    cmp  w2, #10
+    b.eq lex_nl
+    ; comment ';' or '/'
+    cmp  w2, #59
+    b.eq lex_comment
+    cmp  w2, #47
+    b.eq lex_slash
+    ; string
+    cmp  w2, #34
+    b.eq lex_str
+    ; hash
+    cmp  w2, #35
+    b.eq lex_hash
+    ; number or minus-number
+    cmp  w2, #45
+    b.eq lex_minus
+    cmp  w2, #48
+    b.lt lex_punct_or_id
+    cmp  w2, #57
+    b.gt lex_punct_or_id
+    b    lex_num
+lex_adv1:
+    add  x19, x19, #1
+    b    lex_loop
+lex_nl:
+    mov  x0, #TK_NL
+    mov  x1, x2
+    mov  x2, #10
+    bl   lex_emit2
+    add  x19, x19, #1
+    lea  x21, src_line
+    ldr  x3, [x21]
+    add  x3, x3, #1
+    str  x3, [x21]
+    mov  x2, x3
+    b    lex_loop
+lex_comment:
+    ; skip to end of line
+    ldrb w2, [x19]
+    cmp  w2, #10
+    b.eq lex_loop
+    cmp  w2, #0
+    b.eq lex_done
+    add  x19, x19, #1
+    b    lex_comment
+lex_slash:
+    ldrb w3, [x19, #1]
+    cmp  w3, #47
+    b.eq lex_comment
+    b    lex_punct_or_id
+lex_hash:
+    mov  x0, #TK_PUNCT
+    mov  x1, x2
+    mov  x2, #35
+    bl   lex_emit2
+    add  x19, x19, #1
+    b    lex_loop
+lex_minus:
+    ldrb w3, [x19, #1]
+    cmp  w3, #48
+    b.lt lex_punct1
+    ; fall into number scan with sign
+lex_num:
+    ; scan [x19, j) as number text; support 0x / 0b / dec
+    mov  x23, x19              ; start
+    ldrb w2, [x19]
+    cmp  w2, #45
+    b.ne lex_num_scan
+    add  x19, x19, #1
+lex_num_scan:
+    ldrb w2, [x19]
+    cmp  w2, #48
+    b.lt lex_num_end
+    cmp  w2, #57
+    b.le lex_num_keep
+    cmp  w2, #65
+    b.lt lex_num_end
+    cmp  w2, #90
+    b.le lex_num_keep
+    cmp  w2, #97
+    b.lt lex_num_end
+    cmp  w2, #122
+    b.gt lex_num_end
+lex_num_keep:
+    add  x19, x19, #1
+    b    lex_num_scan
+lex_num_end:
+    mov  x24, x19
+    sub  x24, x24, x23         ; length
+    ; copy into arena with NUL
+    add  x0, x24, #1
+    call arena_alloc
+    mov  x1, x23
+    mov  x2, x24
+    mov  x3, x0
+lex_num_copy:
+    cmp  x2, #0
+    b.eq lex_num_nul
+    ldrb w4, [x1]
+    strb w4, [x3]
+    add  x1, x1, #1
+    add  x3, x3, #1
+    sub  x2, x2, #1
+    b    lex_num_copy
+lex_num_nul:
+    mov  x4, #0
+    strb x4, [x3]
+    mov  x5, x0                ; arena ptr
+    lea  x21, src_line
+    ldr  x1, [x21]
+    mov  x0, #TK_NUM
+    mov  x2, x5
+    mov  x3, x24
+    bl   lex_emit_ptr
+    b    lex_loop
+lex_str:
+    add  x19, x19, #1
+    ; arena buffer for decoded string (grow via local walk first)
+    mov  x23, x19              ; start after quote
+    mov  x24, x19              ; write cursor (decode in place)
+lex_str_loop:
+    ldrb w2, [x19]
+    cmp  w2, #34
+    b.eq lex_str_end
+    cmp  w2, #0
+    b.eq lex_str_end
+    cmp  w2, #92
+    b.eq lex_str_esc
+    strb w2, [x24]
+    add  x24, x24, #1
+    add  x19, x19, #1
+    b    lex_str_loop
+lex_str_esc:
+    add  x19, x19, #1
+    ldrb w2, [x19]
+    mov  x3, #0
+    cmp  w2, #110
+    b.eq lex_str_esc_n
+    cmp  w2, #116
+    b.eq lex_str_esc_t
+    cmp  w2, #114
+    b.eq lex_str_esc_r
+    cmp  w2, #48
+    b.eq lex_str_esc_z
+    mov  w3, w2
+    b    lex_str_esc_put
+lex_str_esc_n:
+    mov  x3, #10
+    b    lex_str_esc_put
+lex_str_esc_t:
+    mov  x3, #9
+    b    lex_str_esc_put
+lex_str_esc_r:
+    mov  x3, #13
+    b    lex_str_esc_put
+lex_str_esc_z:
+    mov  x3, #0
+lex_str_esc_put:
+    strb x3, [x24]
+    add  x24, x24, #1
+    add  x19, x19, #1
+    b    lex_str_loop
+lex_str_end:
+    ; decode-in-place leaves gaps only at escapes (shorter) -- walk again
+    ; compacting: copy from x23 upward skipping nothing (escapes already
+    ; wrote decoded bytes into the gap positions). Build clean buffer:
+    mov  x3, x23               ; read cursor (original)
+    mov  x5, x23               ; write cursor
+lex_str_compact:
+    cmp  x3, x19
+    b.ge lex_str_compact_done
+    ldrb w2, [x3]
+    cmp  w2, #92
+    b.ne lex_str_compact_keep
+    add  x3, x3, #1
+    ldrb w2, [x3]
+    mov  w6, w2
+    cmp  x6, #110
+    b.ne lex_str_compact_1
+    mov  x6, #10
+    b    lex_str_compact_put
+lex_str_compact_1:
+    cmp  x6, #116
+    b.ne lex_str_compact_2
+    mov  x6, #9
+    b    lex_str_compact_put
+lex_str_compact_2:
+    cmp  x6, #114
+    b.ne lex_str_compact_3
+    mov  x6, #13
+    b    lex_str_compact_put
+lex_str_compact_3:
+    cmp  x6, #48
+    b.ne lex_str_compact_4
+    mov  x6, #0
+    b    lex_str_compact_put
+lex_str_compact_4:
+    mov  w6, w2
+lex_str_compact_put:
+    strb x6, [x5]
+    add  x5, x5, #1
+    add  x3, x3, #1
+    b    lex_str_compact
+lex_str_compact_keep:
+    strb w2, [x5]
+    add  x5, x5, #1
+    add  x3, x3, #1
+    b    lex_str_compact
+lex_str_compact_done:
+    mov  x4, x5
+    sub  x4, x4, x23           ; decoded length
+    mov  x3, #0
+    strb x3, [x5]              ; NUL
+    lea  x21, src_line
+    ldr  x1, [x21]
+    mov  x0, #TK_STR
+    mov  x2, x23
+    bl   lex_emit_ptr
+    ; skip closing quote
+    ldrb w2, [x19]
+    cmp  w2, #34
+    b.ne lex_str_noadv
+    add  x19, x19, #1
+lex_str_noadv:
+    b    lex_loop
+lex_punct_or_id:
+    ; two-char punct: == != <= >= << >> <u >u
+    ldrb w2, [x19]
+    ldrb w3, [x19, #1]
+    cmp  w2, #61
+    b.eq lex_try_eq
+    cmp  w2, #33
+    b.eq lex_try_ne
+    cmp  w2, #60
+    b.eq lex_try_lt
+    cmp  w2, #62
+    b.eq lex_try_gt
+    b    lex_punct1
+lex_try_eq:
+    cmp  w3, #61
+    b.eq lex_punct2
+    b    lex_punct1
+lex_try_ne:
+    cmp  w3, #61
+    b.eq lex_punct2
+    b    lex_punct1
+lex_try_lt:
+    cmp  w3, #61
+    b.eq lex_punct2
+    cmp  w3, #60
+    b.eq lex_punct2
+    cmp  w3, #117
+    b.eq lex_punct2
+    b    lex_punct1
+lex_try_gt:
+    cmp  w3, #61
+    b.eq lex_punct2
+    cmp  w3, #62
+    b.eq lex_punct2
+    cmp  w3, #117
+    b.eq lex_punct2
+    b    lex_punct1
+lex_punct2:
+    mov  w4, w2
+    lsl  w4, w4, #8
+    add  w4, w4, w3
+    mov  x0, #TK_PUNCT
+    lea  x21, src_line
+    ldr  x1, [x21]
+    mov  x2, x4
+    bl   lex_emit2
+    add  x19, x19, #2
+    b    lex_loop
+lex_punct1:
+    ; identifier start: alpha, underscore, dot -- everything else punct
+    cmp  w2, #65
+    b.lt lex_punct1_lo
+    cmp  w2, #90
+    b.gt lex_punct1_lo
+    b    lex_id_start
+lex_punct1_lo:
+    cmp  w2, #97
+    b.lt lex_punct1_dot
+    cmp  w2, #122
+    b.gt lex_punct1_dot
+    b    lex_id_start
+lex_punct1_dot:
+    cmp  w2, #95
+    b.eq lex_id_start
+    cmp  w2, #46
+    b.eq lex_id_start
+    b    lex_punct_single
+lex_id_start:
+    mov  x23, x19
+lex_id_loop:
+    ldrb w2, [x19]
+    cmp  w2, #46
+    b.eq lex_id_keep
+    cmp  w2, #95
+    b.eq lex_id_keep
+    cmp  w2, #48
+    b.lt lex_id_end
+    cmp  w2, #57
+    b.le lex_id_keep
+    cmp  w2, #65
+    b.lt lex_id_end
+    cmp  w2, #90
+    b.le lex_id_keep
+    cmp  w2, #97
+    b.lt lex_id_end
+    cmp  w2, #122
+    b.gt lex_id_end
+lex_id_keep:
+    add  x19, x19, #1
+    b    lex_id_loop
+lex_id_end:
+    mov  x24, x19
+    sub  x24, x24, x23
+    add  x0, x24, #1
+    call arena_alloc
+    mov  x1, x23
+    mov  x2, x24
+    mov  x3, x0
+lex_id_copy:
+    cmp  x2, #0
+    b.eq lex_id_nul
+    ldrb w4, [x1]
+    strb w4, [x3]
+    add  x1, x1, #1
+    add  x3, x3, #1
+    sub  x2, x2, #1
+    b    lex_id_copy
+lex_id_nul:
+    mov  x4, #0
+    strb x4, [x3]
+    mov  x5, x0
+    lea  x21, src_line
+    ldr  x1, [x21]
+    mov  x0, #TK_ID
+    mov  x2, x5
+    mov  x3, x24
+    bl   lex_emit_ptr
+    b    lex_loop
+lex_punct_single:
+    mov  x0, #TK_PUNCT
+    lea  x21, src_line
+    ldr  x1, [x21]
+    mov  x2, x2
+    bl   lex_emit2
+    add  x19, x19, #1
+    b    lex_loop
+lex_done:
+    pop  x19, x20, x21, x22, x23, x24, x25
+    ret
+endfn
+
+; ---- token emit helpers: append a 24-byte record to tok_buf
+; lex_emit2: x0 kind, x1 line, x2 val
+fn lex_emit2
+    push x4, x5, x6, x7
+    mov  x4, x0
+    mov  x5, x1
+    mov  x6, x2
+    lea  x0, tok_buf
+    mov  x1, #24
+    call buf_need
+    lea  x0, tok_buf
+    ldr  x1, [x0, #8]
+    ldr  x2, [x0, #16]
+    add  x1, x1, x2
+    str  w4, [x1]
+    str  w5, [x1, #4]
+    stw  x6, [x1, #8]
+    mov  x5, #0
+    str  w5, [x1, #16]
+    str  w5, [x1, #20]
+    ldr  x2, [x0, #16]
+    add  x2, x2, #24
+    str  x2, [x0, #16]
+    pop  x4, x5, x6, x7
+    ret
+endfn
+
+; lex_emit_ptr: x0 kind, x1 line, x2 val(ptr), x3 = len
+fn lex_emit_ptr
+    push x4, x5, x6, x7
+    mov  x4, x0
+    mov  x5, x1
+    mov  x6, x2
+    mov  x7, x3
+    lea  x0, tok_buf
+    mov  x1, #24
+    call buf_need
+    lea  x0, tok_buf
+    ldr  x1, [x0, #8]
+    ldr  x2, [x0, #16]
+    add  x1, x1, x2
+    str  w4, [x1]
+    str  w5, [x1, #4]
+    stw  x6, [x1, #8]
+    str  w7, [x1, #16]
+    mov  x5, #0
+    str  w5, [x1, #20]
+    ldr  x2, [x0, #16]
+    add  x2, x2, #24
+    str  x2, [x0, #16]
+    pop  x4, x5, x6, x7
+    ret
+endfn

@@ -1,0 +1,217 @@
+; sys.harm -- the raw system call layer of the Holy Arm toolchain.
+;
+; The toolchain speaks directly to the operating system kernel: no libc,
+; no runtime, no other language anywhere in the pipeline. These wrappers
+; are width-portable: the same source assembles for AArch64 (ELF64,
+; syscall number in x8) and ARMv7 (ELF32, number in r7) because the
+; `sys` sugar emits the right kernel ABI for the machine being built.
+;
+; Conventions: arguments in x0..x5, result in x0; x12 is scratch;
+; failures return 0.
+
+.const SC_getcwd_a64,   17
+.const SC_openat_a64,   56
+.const SC_close_a64,    57
+.const SC_read_a64,     63
+.const SC_write_a64,    64
+.const SC_lseek_a64,    62
+.const SC_mmap_a64,     222
+.const SC_munmap_a64,   215
+.const SC_mkdir_a64,    34
+.const SC_chmod_a64,    53
+.const SC_unlink_a64,   35
+
+.const SC_open_a32,     8
+.const SC_close_a32,    6
+.const SC_read_a32,     3
+.const SC_write_a32,    4
+.const SC_lseek_a32,    19
+.const SC_mmap_a32,     192
+.const SC_munmap_a32,   91
+.const SC_mkdir_a32,    39
+.const SC_chmod_a32,    15
+.const SC_unlink_a32,   10
+
+; ---- sys_open_ro: x0 = path -> x0 = fd, or 0 on failure
+fn sys_open_ro
+.if64
+    mov  x3, #0              ; mode
+    mov  x2, #0              ; O_RDONLY
+    mov  x12, x0             ; keep path
+    mov  x0, #-100           ; AT_FDCWD
+    mov  x1, x12
+    sys  #SC_openat_a64
+.else
+    mov  x2, #0              ; mode
+    mov  x1, #0              ; O_RDONLY
+    sys  #SC_open_a32
+.endc
+    cmp  x0, #0
+    b.gt sys_open_ro_ok
+    mov  x0, #0
+sys_open_ro_ok:
+    ret
+endfn
+
+; ---- sys_read: x0 = fd, x1 = buf, x2 = len -> x0 = bytes read (0 at EOF)
+fn sys_read
+.if64
+    sys  #SC_read_a64
+.else
+    sys  #SC_read_a32
+.endc
+    cmp  x0, #0
+    b.gt sys_read_ok
+    mov  x0, #0
+sys_read_ok:
+    ret
+endfn
+
+; ---- sys_write: x0 = fd, x1 = buf, x2 = len -> x0 = bytes written
+fn sys_write
+.if64
+    sys  #SC_write_a64
+.else
+    sys  #SC_write_a32
+.endc
+    cmp  x0, #0
+    b.gt sys_write_ok
+    mov  x0, #0
+sys_write_ok:
+    ret
+endfn
+
+; ---- sys_close: x0 = fd
+fn sys_close
+.if64
+    sys  #SC_close_a64
+.else
+    sys  #SC_close_a32
+.endc
+    ret
+endfn
+
+; ---- sys_fsize: x0 = fd -> x0 = file size (lseek END + restore)
+fn sys_fsize
+    mov  x12, x0
+    mov  x1, #0
+    mov  x2, #2              ; SEEK_END
+.if64
+    sys  #SC_lseek_a64
+.else
+    sys  #SC_lseek_a32
+.endc
+    cmp  x0, #0
+    b.lt sys_fsize_bad
+    mov  x4, x0              ; size
+    mov  x0, x12
+    mov  x1, #0
+    mov  x2, #0              ; SEEK_SET
+.if64
+    sys  #SC_lseek_a64
+.else
+    sys  #SC_lseek_a32
+.endc
+    mov  x0, x4
+    ret
+sys_fsize_bad:
+    mov  x0, #0
+    ret
+endfn
+
+; ---- sys_mmap: x0 = length -> x0 = ptr or 0
+fn sys_mmap
+    mov  x12, x0             ; len
+    mov  x0, #0              ; let the kernel choose (low on armv7)
+    mov  x1, x12
+    mov  x2, #3              ; PROT_READ | PROT_WRITE
+    mov  x3, #0x20           ; MAP_PRIVATE
+    mov  x4, #0x20           ; | MAP_ANONYMOUS
+    mov  x4, #0              ; fixed value assembled below
+    mov  x3, #0x22           ; MAP_PRIVATE | MAP_ANONYMOUS
+    mov  x4, #-1
+    mov  x5, #0
+.if64
+    sys  #SC_mmap_a64
+.else
+    sys  #SC_mmap_a32
+.endc
+    cmp  x0, #0
+    b.gt sys_mmap_ok
+    mov  x0, #0
+sys_mmap_ok:
+    ret
+endfn
+
+; ---- sys_munmap: x0 = ptr, x1 = len
+fn sys_munmap
+.if64
+    sys  #SC_munmap_a64
+.else
+    sys  #SC_munmap_a32
+.endc
+    ret
+endfn
+
+; ---- sys_mkdir: x0 = path -> x0 = 0 ok / -1 fail
+fn sys_mkdir
+    mov  x1, #0x1FF          ; 0777
+.if64
+    mov  x2, #0              ; unused
+    mov  x12, x0
+    mov  x0, #-100
+    mov  x1, x12
+    mov  x3, x2
+    sys  #SC_mkdir_a64
+.else
+    sys  #SC_mkdir_a32
+.endc
+    cmp  x0, #0
+    b.ge sys_mkdir_ok
+    mov  x0, #-1
+    ret
+sys_mkdir_ok:
+    mov  x0, #0
+    ret
+endfn
+
+; ---- sys_chmod: x0 = path, x1 = mode -> x0 = 0 ok / -1 fail
+fn sys_chmod
+.if64
+    mov  x12, x1
+    mov  x13, x0
+    mov  x0, #-100
+    mov  x1, x13
+    mov  x2, x12
+    sys  #SC_chmod_a64
+.else
+    sys  #SC_chmod_a32
+.endc
+    cmp  x0, #0
+    b.ge sys_chmod_ok
+    mov  x0, #-1
+    ret
+sys_chmod_ok:
+    mov  x0, #0
+    ret
+endfn
+
+; ---- sys_unlink: x0 = path -> x0 = 0 ok / -1 fail
+fn sys_unlink
+.if64
+    mov  x12, x0
+    mov  x0, #-100
+    mov  x1, x12
+    mov  x2, #0
+    sys  #SC_unlink_a64
+.else
+    sys  #SC_unlink_a32
+.endc
+    cmp  x0, #0
+    b.ge sys_unlink_ok
+    mov  x0, #-1
+    ret
+sys_unlink_ok:
+    mov  x0, #0
+    ret
+endfn
