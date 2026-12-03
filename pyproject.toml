@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "holy-arm"
-version = "0.2.0"
-description = "Holy Arm -- the blessed assembly language for ARM 32/64: linear keys, atomic rites, a built-in Witness, lends, relics and a stdlib"
+version = "0.3.0"
+description = "Holy Arm -- the blessed assembly language for ARM 32/64: a removable guard, raw mode, MMIO, a self-hosted build, and a zero-dependency native backend"
 readme = "README.md"
 requires-python = ">=3.8"
 license = { text = "GPL-3.0-or-later" }

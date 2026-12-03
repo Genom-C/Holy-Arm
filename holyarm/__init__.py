@@ -14,5 +14,5 @@ things raw assembly never had:
     directive away.
 """
 
-__version__ = "0.2.0"
-TAGLINE = "assembly, but blessed"
+__version__ = "0.3.0"
+TAGLINE = "assembly, but blessed -- now with the guard optional"

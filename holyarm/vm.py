@@ -62,7 +62,8 @@ class KeyEntry:
 
 
 class VM:
-    def __init__(self, program, trace=False, step_budget=DEFAULT_STEP_BUDGET):
+    def __init__(self, program, trace=False, step_budget=DEFAULT_STEP_BUDGET,
+                 preembed=None):
         if program.main is None:
             raise HolyError(
                 "HA-E0004", "no entry rite",
@@ -70,7 +71,8 @@ class VM:
         self.prog = program
         self.mode = program.mode
         self.mask = isa.mask_for(program.mode)
-        self.sign_bit = 1 << (isa.width_bits(program.mode) - 1)
+        self.wbits = isa.width_bits(program.mode)
+        self.sign_bit = 1 << (self.wbits - 1)
         self.wbytes = isa.width_bytes(program.mode)
         self.trace = trace
         self.step_budget = step_budget
@@ -89,6 +91,7 @@ class VM:
         for name in program.relic_order:
             kind, init = program.relics[name]
             self.relics[name] = [kind, init & self.mask]
+        self.rng_state = 0x9E3779B97F4A7C15 & ((1 << 64) - 1)
         self.rite_stack = []              # (name, return_ip, snapshot_or_None)
         self.cur = program.main
         self.ip = 0
@@ -101,6 +104,22 @@ class VM:
         self.reverted = 0
         self.fault = None                 # HolyError set on crash
         self.rolled_back = []
+
+        if preembed is not None:
+            # mint the pre-embedded payload into x0 as a read-only key
+            blob = bytes(preembed)
+            addr = (self.heap + 15) & ~15
+            if addr + len(blob) > STACK_BASE:
+                raise HolyError("HA-F3007", "allocation failed",
+                                "cannot pre-embed the payload (heap exhausted)",
+                                fault=True)
+            kid = self.next_key
+            self.next_key += 1
+            self.heap = addr + len(blob)
+            self.keys[kid] = KeyEntry(len(blob), "ro", addr)
+            self.mem[addr:addr + len(blob)] = blob
+            self.regs[0] = kid & self.mask
+            self.kinds[0] = ("key", kid)
 
     # ------------------------------------------------------------------
     def _fault(self, code, title, msg, line=None, hint=None):
@@ -233,15 +252,18 @@ class VM:
         return out
 
     def _write_mem(self, addr, data):
-        pid = addr // PAGE
+        # back up EVERY touched page: a write may straddle a page boundary
         owner = None
         for entry in reversed(self.rite_stack):
             if entry[2] is not None:
                 owner = entry[2]
                 break
-        if owner is not None and pid not in owner.pages:
-            start = pid * PAGE
-            owner.pages[pid] = bytes(self.mem[start:start + PAGE])
+        p, last = addr // PAGE, (addr + len(data) - 1) // PAGE
+        while p <= last:
+            if owner is not None and p not in owner.pages:
+                s0 = p * PAGE
+                owner.pages[p] = bytes(self.mem[s0:s0 + PAGE])
+            p += 1
         self.mem[addr:addr + len(data)] = data
 
     def _key_of(self, regn, op, need_write=False):
@@ -299,14 +321,54 @@ class VM:
         self.kinds[regn] = ("key", kid)
 
     # ------------------------------------------------------------------
+    def _mmio_check(self, addr, line):
+        if not (isa.MMIO_BASE <= addr < isa.MMIO_BASE + isa.MMIO_SIZE):
+            self._fault("HA-F3016", "device access outside the MMIO window",
+                        f"address 0x{addr:x} is not a device; devices live at "
+                        f"0x{isa.MMIO_BASE:x}..0x{isa.MMIO_BASE + isa.MMIO_SIZE - 1:x} "
+                        f"(see `ha isa --devices`)", line)
+        if addr & 3:
+            self._fault("HA-F3016", "unaligned device access",
+                        f"device addresses are word-aligned (0x{addr:x})", line)
+
+    def _mmio_read(self, addr, line):
+        off = addr - isa.MMIO_BASE
+        if off == 0x00:                       # console: next stdin byte
+            b = sys.stdin.buffer.read(1)
+            return b[0] if b else self.mask
+        if off == 0x04:                       # timer: executed steps
+            return self.steps & self.mask
+        if off == 0x08:                       # rng: deterministic stream
+            s = (self.rng_state * 6364136223846793005
+                 + 1442695040888963407) & 0xFFFFFFFFFFFFFFFF
+            self.rng_state = s
+            return (s >> 33) & self.mask
+        if off == 0x0C:                       # halt device reads as 0
+            return 0
+        if off == 0x10:                       # memsize
+            return STACK_TOP & self.mask
+        return 0                              # unassigned window reads 0
+
+    def _mmio_write(self, addr, value, line):
+        off = addr - isa.MMIO_BASE
+        if off == 0x00:                       # console: put char
+            sys.stdout.write(chr(value & 0xFF))
+        elif off == 0x08:                     # rng: reseed
+            self.rng_state = value & 0xFFFFFFFFFFFFFFFF
+        elif off == 0x0C:                     # halt device
+            self._do_halt(value & 0xFF)
+        # timer / memsize writes are ignored
+
+    # ------------------------------------------------------------------
     def _exec(self, op):
-        nm, a = op.name, op.args
+        a = op.args
+        code = op.code
         line = op.line
         self.blackbox.append((self.steps, self.cur.name, self.ip, line))
         if self.trace:
             print(self._fmt_trace(op))
 
-        if nm == "mov":
+        if code == 0:                                   # mov
             src = a[1]
             dst = a[0][1]
             if src[0] == "imm":
@@ -332,106 +394,210 @@ class VM:
                 else:
                     self._set_reg(dst, self.regs[s], op)
 
-        elif nm in ("add", "sub", "mul", "and", "orr", "eor", "div", "mod",
-                    "lsl", "lsr", "asr"):
-            x = self._value(a[1], op)
-            y = self._value(a[2], op)
-            if nm == "add":
+        elif (1 <= code <= 8) or (11 <= code <= 13) or (15 <= code <= 17):
+            # three-operand arithmetic (cmp=14 has its own branch below)
+            # hot path: operand fetch and result store are inlined
+            s = a[1]
+            if s[0] == "imm":
+                x = s[1] & self.mask
+            else:
+                r1 = s[1]
+                if isinstance(self.kinds[r1], tuple):
+                    self._fault("HA-F3006", "key used as an integer",
+                                f"x{r1} holds a key; keys cannot enter `{op.name}`",
+                                line, hint="load the value first: `ldr xt, [x"
+                                + str(r1) + "]`")
+                x = self.regs[r1]
+            s = a[2]
+            if s[0] == "imm":
+                y = s[1] & self.mask
+            else:
+                r2 = s[1]
+                if isinstance(self.kinds[r2], tuple):
+                    self._fault("HA-F3006", "key used as an integer",
+                                f"x{r2} holds a key; keys cannot enter `{op.name}`",
+                                line, hint="load the value first: `ldr xt, [x"
+                                + str(r2) + "]`")
+                y = self.regs[r2]
+            if code == 1:                               # add
                 r = x + y
-            elif nm == "sub":
+            elif code == 2:                             # sub
                 r = x - y
-            elif nm == "mul":
+            elif code == 3:                             # mul
                 r = x * y
-            elif nm == "div":
+            elif code == 4:                             # div (unsigned)
                 if y == 0:
                     self._fault("HA-F3010", "division by zero",
-                                f"`div` by #0 is refused; the machine rolled back",
+                                "`div` by #0 is refused; the machine rolled back",
                                 line, hint="guard the divisor: `cbnz xd, ok`")
                 r = x // y
-            elif nm == "mod":
+            elif code == 5:                             # mod (unsigned)
                 if y == 0:
                     self._fault("HA-F3010", "division by zero",
-                                f"`mod` by #0 is refused; the machine rolled back",
+                                "`mod` by #0 is refused; the machine rolled back",
                                 line, hint="guard the divisor: `cbnz xd, ok`")
                 r = x % y
-            elif nm == "and":
+            elif code == 6:                             # and
                 r = x & y
-            elif nm == "orr":
+            elif code == 7:                             # orr
                 r = x | y
-            elif nm == "eor":
+            elif code == 8:                             # eor
                 r = x ^ y
-            elif nm == "lsl":
-                sh = y & (isa.width_bits(self.mode) - 1)
+            elif code == 11:                            # lsl
+                sh = y & (self.wbits - 1)
                 r = x << sh
-            elif nm == "lsr":
-                sh = y & (isa.width_bits(self.mode) - 1)
+            elif code == 12:                            # lsr
+                sh = y & (self.wbits - 1)
                 r = x >> sh
-            else:  # asr -- arithmetic shift on the signed interpretation
-                sh = y & (isa.width_bits(self.mode) - 1)
-                sv = x if x < self.sign_bit else x - (1 << isa.width_bits(self.mode))
+            elif code == 13:                            # asr
+                sh = y & (self.wbits - 1)
+                sv = x if x < self.sign_bit else x - (1 << self.wbits)
                 r = sv >> sh
-            self._set_reg(a[0][1], r, op)
+            elif code == 15 or code == 16:              # sdiv / smod
+                if y == 0:
+                    nm = "sdiv" if code == 15 else "smod"
+                    self._fault("HA-F3010", "division by zero",
+                                f"`{nm}` by #0 is refused; the machine rolled back",
+                                line)
+                sx = x - (1 << self.wbits) if x >= self.sign_bit else x
+                sy = y - (1 << self.wbits) if y >= self.sign_bit else y
+                q = abs(sx) // abs(sy)
+                if (sx < 0) != (sy < 0):
+                    q = -q
+                r = q if code == 15 else sx - q * sy    # C truncation
+            else:                                       # mulh (code 17)
+                r = (x * y) >> self.wbits
+            d = a[0][1]
+            if isinstance(self.kinds[d], tuple):
+                self._fault("HA-F3008", "key overwritten without free",
+                            f"`{op.name}` would discard the key in x{d}", line,
+                            hint="`free` it first")
+            self.regs[d] = r & self.mask
+            self.kinds[d] = "int"
 
-        elif nm in ("not", "neg"):
+        elif code == 9 or code == 10:                   # not / neg
             x = self._value(a[1], op)
-            self._set_reg(a[0][1], (~x if nm == "not" else -x), op)
+            self._set_reg(a[0][1], (~x if code == 9 else -x), op)
 
-        elif nm == "cmp":
-            x = self._value(a[0], op)
-            y = self._value(a[1], op)
+        elif code == 14:                                # cmp
+            s = a[0]
+            if s[0] == "imm":
+                x = s[1] & self.mask
+            else:
+                r1 = s[1]
+                if isinstance(self.kinds[r1], tuple):
+                    self._fault("HA-F3006", "key used as an integer",
+                                f"x{r1} holds a key; keys cannot enter `cmp`",
+                                line, hint="load the value first: `ldr xt, [x"
+                                + str(r1) + "]`")
+                x = self.regs[r1]
+            s = a[1]
+            if s[0] == "imm":
+                y = s[1] & self.mask
+            else:
+                r2 = s[1]
+                if isinstance(self.kinds[r2], tuple):
+                    self._fault("HA-F3006", "key used as an integer",
+                                f"x{r2} holds a key; keys cannot enter `cmp`",
+                                line, hint="load the value first: `ldr xt, [x"
+                                + str(r2) + "]`")
+                y = self.regs[r2]
             r = (x - y) & self.mask
             self.z = r == 0
             self.n = bool(r & self.sign_bit)
             self.c = x >= y                    # unsigned "no borrow"
 
-        elif nm == "b":
-            self.ip = self.cur.label_index(a[0][1])
+        elif code == 18:                                # b
+            self.ip = op.tgt
             return
 
-        elif nm in ("b.eq", "b.ne", "b.lt", "b.le", "b.gt", "b.ge",
-                    "b.hs", "b.lo", "b.hi", "b.ls"):
-            take = {
-                "b.eq": self.z, "b.ne": not self.z,
-                "b.lt": self.n, "b.le": self.n or self.z,
-                "b.gt": not self.n and not self.z,
-                "b.ge": not self.n,
-                "b.hs": self.c, "b.lo": not self.c,
-                "b.hi": self.c and not self.z,
-                "b.ls": (not self.c) or self.z,
-            }[nm]
+        elif 19 <= code <= 28:                          # b.* conditional
+            take = (
+                self.z,                                            # b.eq
+                not self.z,                                        # b.ne
+                self.n,                                            # b.lt
+                self.n or self.z,                                  # b.le
+                not self.n and not self.z,                         # b.gt
+                not self.n,                                        # b.ge
+                self.c,                                            # b.hs
+                not self.c,                                        # b.lo
+                self.c and not self.z,                             # b.hi
+                (not self.c) or self.z,                            # b.ls
+            )[code - 19]
             if take:
-                self.ip = self.cur.label_index(a[0][1])
+                self.ip = op.tgt
                 return
 
-        elif nm == "cbz":
-            if isinstance(self.kinds[a[0][1]], tuple):
+        elif code == 29 or code == 30:                  # cbz / cbnz
+            r = a[0][1]
+            if isinstance(self.kinds[r], tuple):
                 self._fault("HA-F3006", "key used as an integer",
-                            f"cbz on x{a[0][1]} which holds a key", line)
-            if self.regs[a[0][1]] == 0:
-                self.ip = self.cur.label_index(a[1][1])
+                            f"{op.name} on x{r} which holds a key", line)
+            if (self.regs[r] == 0) == (code == 29):
+                self.ip = op.tgt
                 return
 
-        elif nm == "cbnz":
-            if isinstance(self.kinds[a[0][1]], tuple):
+        elif code == 31:                                # br -- computed jump
+            r = a[0][1]
+            if isinstance(self.kinds[r], tuple):
                 self._fault("HA-F3006", "key used as an integer",
-                            f"cbnz on x{a[0][1]} which holds a key", line)
-            if self.regs[a[0][1]] != 0:
-                self.ip = self.cur.label_index(a[1][1])
-                return
+                            f"br on x{r} which holds a key", line)
+            self.ip = self.regs[r]
+            return
 
-        elif nm == "bl":
+        elif code == 32:                                # blr -- computed call
+            r = a[0][1]
+            if isinstance(self.kinds[r], tuple):
+                self._fault("HA-F3006", "key used as an integer",
+                            f"blr on x{r} which holds a key", line)
+            idx = self.regs[r]
+            if idx >= len(self.prog.order):
+                self._fault("HA-F3017", "computed call out of range",
+                            f"blr x{r}: rite table index {idx} does not exist "
+                            f"(the program has {len(self.prog.order)} rite(s))",
+                            line,
+                            hint="the table index is the rite's position in "
+                                 "the file, starting at 0")
+            self._enter_rite(self.prog.order[idx], return_ip=self.ip + 1)
+            return
+
+        elif code == 33:                                # bl
             self._enter_rite(a[0][1], return_ip=self.ip + 1)
             return
 
-        elif nm == "tail":
+        elif code == 34:                                # tail
             self._enter_tail(a[0][1], return_ip=self.rite_stack[-1][1])
             return
 
-        elif nm == "ret":
+        elif code == 35:                                # ret
             self._do_ret()
             return
 
-        elif nm == "alloc":
+        elif code == 36:                                # push
+            reg = a[0][1]
+            if isinstance(self.kinds[reg], tuple):
+                self._fault("HA-F3006", "key pushed on the stack",
+                            f"x{reg} holds a key; linear keys may never live "
+                            f"on the stack", line,
+                            hint="keys move only through registers and arg slots")
+            self.sp -= isa.STACK_STRIDE
+            if self.sp < STACK_BASE:
+                self.sp += isa.STACK_STRIDE
+                self._fault("HA-F3013", "stack overflow",
+                            f"push would pass the {isa.STACK_RESERVE // 1024}KiB "
+                            f"machine stack", line)
+            self._write_mem(self.sp, self.regs[reg].to_bytes(self.wbytes, "little"))
+
+        elif code == 37:                                # pop
+            reg = a[0][1]
+            if self.sp + self.wbytes > STACK_TOP:
+                self._fault("HA-F3014", "stack underflow",
+                            "`pop` found an empty stack", line)
+            val = int.from_bytes(self.mem[self.sp:self.sp + self.wbytes], "little")
+            self.sp += isa.STACK_STRIDE
+            self._set_reg(reg, val, op)
+
+        elif code == 38:                                # alloc
             size = a[1][1]
             perms = a[2][1] if len(a) > 2 else "rw"
             addr = (self.heap + 15) & ~15
@@ -445,7 +611,7 @@ class VM:
             self.keys[kid] = KeyEntry(size, perms, addr)
             self._mint(a[0][1], kid, op)
 
-        elif nm == "carve":
+        elif code == 39:                                # carve
             src, lo_r, hi_r = a[0][1], a[1][1], a[2][1]
             kind = self.kinds[src]
             if kind is None or not isinstance(kind, tuple) or kind[0] != "key":
@@ -475,7 +641,7 @@ class VM:
             self.kinds[src] = None
             self.regs[src] = 0
 
-        elif nm == "seal":
+        elif code == 40:                                # seal
             entry = self._key_of(a[0][1], op)
             kind = self.kinds[a[0][1]]
             if kind[0] == "borrow":
@@ -487,7 +653,7 @@ class VM:
                             "seal cannot reopen a read-only key", line)
             entry.perms = a[1][1]
 
-        elif nm == "lend":
+        elif code == 41:                                # lend
             src, dst = a[0][1], a[1][1]
             kind = self.kinds[src]
             if kind is None or not isinstance(kind, tuple) or kind[0] != "key":
@@ -506,7 +672,7 @@ class VM:
             self.kinds[dst] = ("borrow", kid)
             self.regs[dst] = self.regs[src]
 
-        elif nm == "take":
+        elif code == 42:                                # take
             borrow_r, frozen_r = a[0][1], a[1][1]
             bk = self.kinds[borrow_r]
             fk = self.kinds[frozen_r]
@@ -525,12 +691,9 @@ class VM:
             self.kinds[borrow_r] = None
             self.regs[borrow_r] = 0
 
-        elif nm == "free":
+        elif code == 43:                                # free
             kind = self.kinds[a[0][1]]
-            if kind is None:
-                self._fault("HA-F3006", "free of a non-key",
-                            f"x{a[0][1]} holds no key", line)
-            if not isinstance(kind, tuple):
+            if kind is None or not isinstance(kind, tuple):
                 self._fault("HA-F3006", "free of a non-key",
                             f"x{a[0][1]} holds no key", line)
             if kind[0] == "frozen":
@@ -547,55 +710,31 @@ class VM:
             self.kinds[a[0][1]] = None
             self.regs[a[0][1]] = 0
 
-        elif nm in ("ldr", "ldrb", "str", "strb"):
-            acc = 1 if nm.endswith("b") else self.wbytes
+        elif 44 <= code <= 47:                          # ldr/ldrb/str/strb
+            acc = 1 if code in (45, 47) else self.wbytes
             base, off = a[1][1], a[1][2]
-            entry = self._key_of(base, op, need_write=nm in ("str", "strb"))
+            entry = self._key_of(base, op, need_write=code in (46, 47))
             delta = off[1] if off[0] == "imm" else self._value(off, op)
             if delta < 0 or delta + acc > entry.size:
                 self._fault(
                     "HA-F3001", "out-of-bounds access blocked",
-                    f"`{nm}` touches byte {delta}..{delta + acc - 1} of a "
+                    f"`{op.name}` touches byte {delta}..{delta + acc - 1} of a "
                     f"{entry.size}B key in x{base}", line,
                     hint="the machine rolled back to protect memory")
             addr = entry.addr + delta
-            if nm == "ldr":
+            if code == 44:
                 val = int.from_bytes(self.mem[addr:addr + acc], "little")
                 self._set_reg(a[0][1], val, op)
-            elif nm == "ldrb":
+            elif code == 45:
                 val = self.mem[addr]
                 self._set_reg(a[0][1], val, op)
-            elif nm == "str":
+            elif code == 46:
                 self._write_mem(addr, (self._value(a[0], op) & self.mask)
                                 .to_bytes(acc, "little"))
             else:
                 self._write_mem(addr, bytes([self._value(a[0], op) & 0xFF]))
 
-        elif nm == "push":
-            reg = a[0][1]
-            if isinstance(self.kinds[reg], tuple):
-                self._fault("HA-F3006", "key pushed on the stack",
-                            f"x{reg} holds a key; linear keys may never live "
-                            f"on the stack", line,
-                            hint="keys move only through registers and arg slots")
-            self.sp -= isa.STACK_STRIDE
-            if self.sp < STACK_BASE:
-                self.sp += isa.STACK_STRIDE
-                self._fault("HA-F3013", "stack overflow",
-                            f"push would pass the {isa.STACK_RESERVE // 1024}KiB "
-                            f"machine stack", line)
-            self._write_mem(self.sp, self.regs[reg].to_bytes(self.wbytes, "little"))
-
-        elif nm == "pop":
-            reg = a[0][1]
-            if self.sp + self.wbytes > STACK_TOP:
-                self._fault("HA-F3014", "stack underflow",
-                            "`pop` found an empty stack", line)
-            val = int.from_bytes(self.mem[self.sp:self.sp + self.wbytes], "little")
-            self.sp += isa.STACK_STRIDE
-            self._set_reg(reg, val, op)
-
-        elif nm == "get":
+        elif code == 48:                                # get
             name = a[1][1]
             kind, _ = self.relics[name]
             if kind == "byte":
@@ -603,38 +742,110 @@ class VM:
             else:
                 self._set_reg(a[0][1], self.relics[name][1], op)
 
-        elif nm == "set":
+        elif code == 49:                                # set
             name = a[1][1]
             kind = self.relics[name][0]
             v = self._value(a[0], op)
             self.relics[name][1] = (v & 0xFF) if kind == "byte" else (v & self.mask)
 
-        elif nm == "emit":
+        elif code == 50:                                # mrs
+            spec = a[1][1]
+            if spec == "sp":
+                v = self.sp
+            elif spec == "lr":
+                rip = self.rite_stack[-1][1]
+                v = rip if rip is not None else 0
+            elif spec == "pc":
+                v = self.ip
+            else:                                     # flags: Z | N<<1 | C<<2
+                v = ((1 if self.z else 0) | (2 if self.n else 0)
+                     | (4 if self.c else 0))
+            self._set_reg(a[0][1], v, op)
+
+        elif code == 51:                                # msr
+            spec = a[0][1]
+            v = self._value(a[1], op)
+            if spec == "sp":
+                self.sp = v
+            elif spec == "flags":
+                self.z = bool(v & 1)
+                self.n = bool(v & 2)
+                self.c = bool(v & 4)
+            else:
+                self._fault("HA-F3018", "write to a read-only register",
+                            f"`msr {spec}` is refused; only sp and flags are "
+                            f"writable (lr/pc are managed by the machine)",
+                            line,
+                            hint="use `br xr` for a computed jump instead of "
+                                 "writing pc")
+
+        elif code == 52:                                # ioin
+            base, off = a[1][1], a[1][2]
+            if isinstance(self.kinds[base], tuple):
+                self._fault("HA-F3006", "key used as a device address",
+                            f"ioin base x{base} holds a key", line)
+            addr = self.regs[base] + (off[1] if off[0] == "imm"
+                                      else self._value(off, op))
+            self._mmio_check(addr, line)
+            self._set_reg(a[0][1], self._mmio_read(addr, line), op)
+
+        elif code == 53:                                # ioout
+            base, off = a[0][1], a[0][2]
+            if isinstance(self.kinds[base], tuple):
+                self._fault("HA-F3006", "key used as a device address",
+                            f"ioout base x{base} holds a key", line)
+            addr = self.regs[base] + (off[1] if off[0] == "imm"
+                                      else self._value(off, op))
+            self._mmio_check(addr, line)
+            value = self._value(a[1], op)
+            if not self.halted:
+                self._mmio_write(addr, value, line)
+            if self.halted:
+                return
+
+        elif code == 54:                                # embed
+            blob = self.prog.embeds[a[1][1]]
+            size = len(blob)
+            addr = (self.heap + 15) & ~15
+            if size <= 0 or addr + size > STACK_BASE:
+                self._fault("HA-F3007", "allocation failed",
+                            f"cannot embed {size} bytes (heap exhausted)", line)
+            kid = self.next_key
+            self.next_key += 1
+            self.heap = addr + size
+            self.keys[kid] = KeyEntry(size, "ro", addr)
+            self._write_mem(addr, blob)
+            self._mint(a[0][1], kid, op)
+
+        elif code == 55:                                # emit
             fmt = a[1][1]
             reg = a[0][1]
             if isinstance(self.kinds[reg], tuple):
                 self._fault("HA-F3006", "key used as an integer",
                             f"emit on x{reg} which holds a key", line)
             v = self.regs[reg]
+            out = sys.stdout
             if fmt == "dec":
-                sv = v if v < self.sign_bit else v - (1 << isa.width_bits(self.mode))
-                print(sv)
+                sv = v if v < self.sign_bit else v - (1 << self.wbits)
+                out.write(str(sv))
+                out.write("\n")
             elif fmt == "hex":
-                print(hex(v))
+                out.write(hex(v))
+                out.write("\n")
             else:
-                print(chr(v & 0xFF), end="")
+                out.write(chr(v & 0xFF))
 
-        elif nm == "emit.s":
-            print(self.prog.strings[a[0][1]], end="")
+        elif code == 56:                                # emit.s
+            sys.stdout.write(self.prog.strings[a[0][1]])
 
-        elif nm == "hear":
+        elif code == 57:                                # hear
             b = sys.stdin.buffer.read(1)
             if b:
                 self._set_reg(a[0][1], b[0], op)
             else:
                 self._set_reg(a[0][1], self.mask, op)   # end of input
 
-        elif nm == "revert":
+        elif code == 58:                                # revert
             # unwind dissolved (tail) frames to the transaction owner
             while self.rite_stack[-1][2] is None:
                 self.rite_stack.pop()
@@ -649,18 +860,16 @@ class VM:
                 self.ip = rip
             return
 
-        elif nm == "panic":
+        elif code == 59:                                # panic
             msg = self.prog.strings[a[0][1]]
             self._fault("HA-F3015", "panic", msg, line,
                         hint="panic is a clean crash: every effect was rolled back")
 
-        elif nm == "halt":
+        elif code == 60:                                # halt
             self._do_halt(self.regs[0] & 0xFF)
             return
 
-        elif nm == "nop":
-            pass
-
+        # code == 61: nop
         self.ip += 1
 
     def _do_ret(self):

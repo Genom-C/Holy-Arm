@@ -12,6 +12,8 @@ Operands are normalised tuples:
 
 from __future__ import annotations
 
+import os
+
 from . import isa
 from . import loader
 from .errors import (
@@ -22,10 +24,11 @@ from .errors import (
     unknown_symbol,
 )
 from .lexer import tokenize
+from .isa import OP_CODES
 
 
 class Op:
-    __slots__ = ("name", "args", "line", "col", "index")
+    __slots__ = ("name", "args", "line", "col", "index", "code", "tgt")
 
     def __init__(self, name, args, line, col, index):
         self.name = name
@@ -33,6 +36,8 @@ class Op:
         self.line = line
         self.col = col
         self.index = index
+        self.code = OP_CODES[name]   # filled by the resolve pass
+        self.tgt = -1                # resolved branch target (branches only)
 
     def __repr__(self):  # pragma: no cover
         return f"<{self.name} {self.args} @ {self.line}>"
@@ -53,10 +58,16 @@ class Rite:
 
 class Program:
     __slots__ = ("mode", "rites", "order", "relics", "relic_order",
-                 "strings", "src_lines", "src")
+                 "strings", "src_lines", "src", "raw", "consts", "embeds",
+                 "embed_paths", "path")
 
     def __init__(self, src):
         self.mode = ".64"
+        self.raw = False                 # .raw: the guard is switched off
+        self.consts = {}                 # .const NAME -> int value
+        self.embeds = []                 # bytes blobs for `embed`
+        self.embed_paths = []            # original file paths (for .incbin)
+        self.path = None                 # source file path (for embed lookup)
         self.rites = {}
         self.order = []
         self.relics = {}              # name -> ("word"|"byte", init)
@@ -74,7 +85,7 @@ class Program:
 
 
 def _parse_mem(toks, pos, line):
-    """Parse `[xk]`, `[xk, #off]` or `[xk, xr]` starting at pos."""
+    """Parse `[xk]`, `[xk, #off]`, `[xk, #NAME]` or `[xk, xr]` from pos."""
     col = toks[pos][3]
     if pos >= len(toks) or toks[pos][0] != "lbrack":
         raise bad_operands("memory operand must start with '['", line, col)
@@ -93,8 +104,10 @@ def _parse_mem(toks, pos, line):
             off = ("imm", t[1])
         elif t[0] == "reg":
             off = ("reg", t[1])
+        elif t[0] == "cst":
+            off = ("cst", t[1])
         else:
-            raise bad_operands("offset must be #imm or a register", line, t[3])
+            raise bad_operands("offset must be #imm, #NAME or a register", line, t[3])
         pos += 1
     if pos >= len(toks) or toks[pos][0] != "rbrack":
         raise bad_operands("memory operand must end with ']'", line, col)
@@ -110,10 +123,11 @@ def _check_reserved(reg, line, col):
         )
 
 
-def parse(src: str) -> Program:
+def parse(src: str, path: str | None = None) -> Program:
     src = loader.preprocess(src)
     toks = tokenize(src)
     prog = Program(src)
+    prog.path = path
 
     # group into lines
     lines = []
@@ -155,6 +169,33 @@ def parse(src: str) -> Program:
                     f"width directive {head_val} must appear before any rite", line, col)
             prog.mode = head_val
             mode_seen = True
+            continue
+
+        # .raw -- switch the guard off for this whole file
+        if head_kind == "directive" and head_val == ".raw":
+            if current_rite is not None:
+                raise syntax_error(
+                    ".raw must appear before any rite", line, col)
+            if prog.raw:
+                raise syntax_error("duplicate .raw directive", line, col)
+            prog.raw = True
+            continue
+
+        # .const NAME, #value -- a named constant usable as #NAME anywhere
+        if head_kind == "directive" and head_val == ".const":
+            if current_rite is not None:
+                raise syntax_error(
+                    ".const must appear at top level, outside rites", line, col)
+            if (len(toks_l) != 4 or toks_l[1][0] != "ident"
+                    or toks_l[2][0] != "comma"
+                    or toks_l[3][0] != "imm"):
+                raise syntax_error(
+                    ".const declaration is `.const <NAME>, #<value>`", line, col,
+                    hint="example: .const UART, #0x20000000")
+            cname = toks_l[1][1]
+            if cname in prog.consts:
+                raise syntax_error(f"duplicate const `{cname}`", line, toks_l[1][3])
+            prog.consts[cname] = toks_l[3][1]
             continue
 
         if head_kind != "ident":
@@ -211,6 +252,10 @@ def parse(src: str) -> Program:
             if not toks_l:
                 continue
             head_kind, head_val, line, col = toks_l[0]
+            if head_kind == "directive":
+                raise syntax_error(
+                    f"{head_val} must appear at top level, outside rites",
+                    line, col)
             if head_kind != "ident":
                 raise syntax_error("expected mnemonic after label", line, col)
 
@@ -248,7 +293,7 @@ def parse(src: str) -> Program:
                 for want, got in zip(sig, kinds):
                     mapped = {"r": "reg", "i": "imm", "ri": None, "m": "mem",
                               "L": "label", "R": "rite", "p": "perm", "f": "fmt",
-                              "s": "str", "N": "name"}
+                              "s": "str", "N": "name", "S": "spec"}
                     if mapped.get(want, want) is None:
                         continue
                     if want == "ri":
@@ -279,6 +324,39 @@ def parse(src: str) -> Program:
                         op.line, op.col,
                         hint="declare it at top level: `relic {0}: word #0`"
                              .format(op.args[ai][1]))
+
+    # ---- resolve #NAME constants everywhere (forward refs allowed) ------
+    def _resolve_arg(a):
+        if a[0] == "cst":
+            if a[1] not in prog.consts:
+                raise unknown_symbol(
+                    f"const `{a[1]}` is not defined",
+                    op.line, op.col,
+                    hint="declare it at top level: `.const {0}, #42`".format(a[1]))
+            return ("imm", prog.consts[a[1]])
+        if a[0] == "mem":
+            base, off = a[1], a[2]
+            if off[0] == "cst":
+                if off[1] not in prog.consts:
+                    raise unknown_symbol(
+                        f"const `{off[1]}` is not defined", op.line, op.col)
+                return ("mem", base, ("imm", prog.consts[off[1]]))
+        return a
+
+    for rname in prog.order:
+        rite = prog.rites[rname]
+        for op in rite.ops:
+            op.args = tuple(_resolve_arg(a) for a in op.args)
+
+    # ---- precompute per-op machine data: opcode int + resolved targets --
+    for rname in prog.order:
+        rite = prog.rites[rname]
+        for op in rite.ops:
+            op.code = OP_CODES[op.name]
+            if op.name == "b" or op.name.startswith("b."):
+                op.tgt = rite.labels[op.args[0][1]]
+            elif op.name in ("cbz", "cbnz"):
+                op.tgt = rite.labels[op.args[1][1]]
 
     return prog
 
@@ -343,8 +421,14 @@ def _parse_statement(prog, rite, toks, mnem, line, col):
                 _check_reserved(v0, l0, c0)
                 args.append(("reg", v0))
                 continue
+            if sig_kind == "ri" and k0 == "cst":
+                args.append(("cst", v0))
+                continue
+            if k0 == "cst":
+                args.append(("cst", v0))
+                continue
             if k0 != "imm":
-                raise bad_operands("expected an immediate (#n)", l0, c0)
+                raise bad_operands("expected an immediate (#n or #NAME)", l0, c0)
             args.append(("imm", v0))
         elif sig_kind == "m":
             mem, _ = _parse_mem(toks_o, 0, l0)
@@ -373,9 +457,40 @@ def _parse_statement(prog, rite, toks, mnem, line, col):
         elif sig_kind == "s":
             if k0 != "str":
                 raise bad_operands("expected a string literal", l0, c0)
+            if mnem == "embed":
+                # the string is a file path, loaded NOW into the program
+                path = v0
+                search = []
+                if prog.path:
+                    search.append(os.path.dirname(os.path.abspath(prog.path)))
+                search.append(os.getcwd())
+                blob = None
+                for d in search:
+                    p = os.path.join(d, path)
+                    if os.path.isfile(p):
+                        with open(p, "rb") as fh:
+                            blob = fh.read()
+                        break
+                if blob is None:
+                    raise bad_operands(
+                        f"embed: file `{path}` not found", l0, c0,
+                        hint="the path is resolved next to the program file")
+                if len(blob) > (1 << 20):
+                    raise bad_operands(
+                        f"embed: `{path}` is larger than 1 MiB", l0, c0)
+                prog.embeds.append(blob)
+                prog.embed_paths.append(path)
+                args.append(("embed", len(prog.embeds) - 1))
+                continue
             if v0 not in prog.strings:
                 prog.strings.append(v0)
             args.append(("str", prog.strings.index(v0)))
+        elif sig_kind == "S":
+            if k0 != "ident" or v0 not in isa.SPECIALS:
+                raise bad_operands(
+                    f"expected a special register ({' | '.join(isa.SPECIALS)})",
+                    l0, c0)
+            args.append(("spec", v0))
         elif sig_kind == "N":
             if k0 != "ident":
                 raise bad_operands("expected a relic name", l0, c0)

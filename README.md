@@ -15,11 +15,11 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org)
-[![Version](https://img.shields.io/badge/version-0.2.0%20%22Vesper%22-8A2BE2.svg)](#changelog)
-[![Tests](https://img.shields.io/badge/tests-144%20passing-brightgreen.svg)](#run-the-test-suite)
+[![Version](https://img.shields.io/badge/version-0.3.0%20%22Solo%22-8A2BE2.svg)](#changelog)
+[![Tests](https://img.shields.io/badge/tests-169%20passing-brightgreen.svg)](#run-the-test-suite)
 [![Platform](https://img.shields.io/badge/platform-ARM32%20%7C%20ARM64%20%7C%20simulator-orange.svg)](#the-simulator)
 
-*linear keys . atomic rites . a built-in Witness . lend/take . relics . tail calls . a stdlib*
+*linear keys . atomic rites . a removable Witness . raw mode . mmio . native ELF with zero deps*
 
 **assembly, but blessed**
 
@@ -42,6 +42,26 @@ things raw assembly never had:
 | **Atomic Rites** | every routine commits all-or-nothing; faults roll back the whole chain | `examples/atomic_rites.ha` |
 | **The Witness** | a built-in static prover refuses unsafe programs *before* they run, with precise diagnostics | `ha prove` |
 | **The Stdlib** | `math / mem / str / io / random / assert`, one `.use` away | `examples/stdlib_demo.ha` |
+
+**v0.3 "Solo" -- the guard becomes OPTIONAL.** Put `.raw` at the top
+of a file (or pass `--no-guard`) and the Witness, the transactions and
+the key states all step aside: registers hold plain addresses exactly
+like real silicon, `revert` is a clean exit, and the new raw engine
+runs the same program **3x+ faster**. New in v0.3:
+
+* **Raw mode** -- the whole ISA, guard-free, on its own engine
+* **Direct hardware control** -- `ioin`/`ioout` to a deterministic MMIO
+  device window (console, timer, deterministic rng, halt, memsize)
+* **Direct register control** -- `mrs`/`msr` (sp, lr, pc, flags),
+  `br`/`blr` computed jumps and calls, `sdiv`/`smod`/`mulh`
+* **`.const NAME, #v`** named constants, `#NAME` anywhere an immediate goes
+* **`embed xk, "file"`** -- compile-time file embedding as a read-only key
+* **Zero-dependency native builds** -- `ha build --elf` emits a standalone
+  ARM64 executable (embedded pure-assembly runtime, pure-Python encoder
+  and linker: no cc, no as, no ld, no libc) -- and `ha elfrun` executes it
+  anywhere on the built-in subset simulators
+* **`ha bench`, `ha new`** and installers for Termux, Debian, Arch,
+  Fedora, Alpine and macOS
 
 v0.2 "Vesper" adds **`lend`/`take` (borrow-checked assembly)**,
 **`carve` (ownership-conserving key splitting)**, **`tail` (proper tail
@@ -68,26 +88,27 @@ cd Holy-Arm
 pip install .          # or: python3 ha ... without installing
 ```
 
-### Install on Termux (Android)
+### Install anywhere
 
 ```bash
-pkg update -y && pkg install python git clang
+# Termux / Debian / Ubuntu / Arch / Fedora / Alpine / macOS:
 curl -sSL https://raw.githubusercontent.com/Genom-C/Holy-Arm/main/install.sh | bash
+# (installs to $PREFIX/share/holyarm and links `ha` into $PREFIX/bin)
+# remove: install the repo copy and run install.sh --uninstall
 ```
 
 or by hand:
 
 ```bash
-pkg update -y && pkg install python git clang
 git clone https://github.com/Genom-C/Holy-Arm.git
 cd Holy-Arm
-pip install .
-ha run examples/hello.ha
+./ha run examples/hello.ha      # no installation needed at all
 ```
 
-> The phone you are holding is an ARM machine. Holy Arm's `ha build`
-> emits **native A64/A32 assembly** -- your phone can run your programs
-> on real silicon, with the Witness' static guarantees carried over.
+> The phone you are holding is an ARM machine. `ha build --elf` emits a
+> standalone ARM64 executable with NOTHING but Python -- no compiler, no
+> assembler, no linker, no libc. Run it on real silicon, or verify it
+> anywhere with `ha elfrun`.
 
 ### First steps
 
@@ -105,8 +126,10 @@ RESULT: PROVEN SAFE -- 18 ops in 1 rite(s), 1 load(s) and 1 store(s) proven, 1 k
 
 $ ha isa                            # the full instruction set
 $ ha stdlib                         # the shipped modules
-$ ha build examples/fib.ha --emit arm64 -o fib.s     # real ARM assembly
-$ cc runtime/ha_rt.c fib.s -o fib && ./fib           # native run (Termux: pkg install clang)
+$ ha build examples/fib.ha --elf -o fib       # standalone ARM64 binary,
+$ ./fib                                        # zero dependencies
+$ ha build examples/fib.ha --emit arm64 -o fib.s   # or pure assembly
+$ as fib.s -o fib.o && ld fib.o -o fib             # the runtime is embedded
 ```
 
 ### Your first rite
@@ -137,12 +160,14 @@ protect you and give you nothing. Holy Arm refuses the trade:
 |---|---|---|---|
 | register/label programming | yes | no | **yes** |
 | memory safety | no | **yes** | **yes (proven)** |
+| memory safety SWITCHABLE OFF | **yes** | no | **yes (`.raw`)** |
 | aliasing impossible by construction | no | borrows | **yes (linear keys)** |
 | every call atomic (all-or-nothing) | no | no | **yes** |
+| direct MMIO + register control | **yes** | no | **yes (`ioin`/`ioout`, `mrs`/`msr`)** |
 | crash that cannot corrupt state | no | panic (best effort) | **yes (rollback)** |
 | borrow checking | no | **yes** | **yes (`lend`/`take`)** |
 | proper tail calls | no | no | **yes (transactional)** |
-| runs on bare-metal ARM | **yes** | **yes** | **yes** |
+| native ARM builds with NO toolchain | no | rustc needed | **yes (`--elf`)** |
 | deterministic simulator + proof certificate | no | no | **yes** |
 
 The pitch in one line: **Rust's discipline, expressed with assembly
@@ -352,8 +377,9 @@ the Witness, which refused to emit anything unsafe in the first place.
 
 ## Run the test suite
 
-144 tests cover the lexer, parser, Witness, VM, both emitters, the
-loader, every stdlib module, every shipped example and the CLI:
+169 tests cover the lexer, parser, Witness, both engines, both emitters,
+the native ELF pipeline, the simulators, every stdlib module, every
+shipped example and the CLI:
 
 ```console
 $ ha test
@@ -394,20 +420,24 @@ OK
 ```
 Holy-Arm/
   ha                  # run the toolchain from a checkout (no install)
-  holyarm/            # lexer . parser . witness . vm . emitters . cli
+  holyarm/            # lexer . parser . witness . vm . rawvm . emit_arm
+    mach.py           # pure-python A64/A32 assembler + ELF linker
+    sim.py            # A64/A32 subset simulators (ha elfrun)
+    rt.py             # the embedded runtime, pure assembly, no C
     stdlib/           # math . mem . str . io . random . assert  (.ha)
-  runtime/ha_rt.c     # 60-line C runtime for hardware builds
-  examples/           # 13 annotated programs
-  tests/              # 144 tests
+  examples/           # annotated programs
+  tests/              # 169 tests
   docs/               # SPEC . DESIGN . STDLIB
-  install.sh          # Termux one-shot installer
+  install.sh          # Termux / Debian / Arch / Fedora / Alpine / macOS
 ```
 
 ## Roadmap
 
 floats/SIMD . atomics . macros . multiple files & a linker .
 interprocedural key proof . hardware lowering for transactional
-rollback . a JIT . self-hosting
+rollback . a JIT . self-hosting (a Holy Arm interpreter written in
+Holy Arm -- design sketched in docs/DESIGN.md) . stabilizing arm32
+--elf (the a64 native pipeline is fully simulator-verified)
 
 ## License
 

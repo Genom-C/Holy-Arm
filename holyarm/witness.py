@@ -42,7 +42,7 @@ COND_BRANCHES = ("b", "b.eq", "b.ne", "b.lt", "b.le", "b.gt", "b.ge",
                  "b.hs", "b.lo", "b.hi", "b.ls", "cbz", "cbnz")
 TERMINALS = ("ret", "halt", "revert", "panic")
 ARITH_3OP = ("add", "sub", "mul", "div", "mod", "and", "orr", "eor",
-             "lsl", "lsr", "asr")
+             "lsl", "lsr", "asr", "sdiv", "smod", "mulh")
 ARITH_2OP = ("not", "neg")
 LIVE_KEY_STATES = ("key", "ambig_key", "frozen", "borrow")
 DEAD_KEY_STATES = ("moved", "freed")
@@ -166,6 +166,8 @@ class Witness:
             op = rite.ops[blk[1] - 1]
             if op.name in TERMINALS:
                 return []
+            if op.name == "br":
+                return []            # dynamic target: analysis stops here
             if op.name == "b":
                 tgt = blk_of.get(rite.label_index(op.args[0][1]))
                 return [tgt] if tgt else []
@@ -253,7 +255,7 @@ class Witness:
             if op.name in COND_BRANCHES:
                 leaders.add(rite.label_index(op.args[-1][1]))
                 leaders.add(op.index + 1)
-            if op.name in TERMINALS:
+            if op.name in TERMINALS or op.name == "br":
                 leaders.add(op.index + 1)
         starts = sorted(x for x in leaders if 0 <= x < n)
         blocks = []
@@ -329,6 +331,12 @@ class Witness:
             if nm == "b":
                 break
 
+            if nm == "br":
+                # computed jump: the target is known only at run-time, so
+                # the static proof stops here; the VM takes over
+                self._readable(regs, a[0], op, report, arith=True)
+                break
+
             if nm in COND_BRANCHES and nm.startswith("b."):
                 break
 
@@ -336,7 +344,7 @@ class Witness:
                 self._readable(regs, a[0], op, report, arith=True)
                 break
 
-            if nm in ("bl", "tail"):
+            if nm in ("bl", "blr", "tail"):
                 if nm == "tail":
                     # the frame dissolves: NOTHING key-ish may survive in
                     # x4-x11, and lends must not cross a tail-call
@@ -642,9 +650,48 @@ class Witness:
                 i += 1
                 continue
 
-            if nm in ("pop", "hear"):
+            if nm in ("pop", "hear", "mrs"):
                 self._drop_check(regs[a[0][1]], op, report)
                 regs[a[0][1]] = INT
+                i += 1
+                continue
+
+            if nm == "msr":
+                self._readable(regs, a[1], op, report, arith=True)
+                i += 1
+                continue
+
+            if nm == "ioin":
+                base = a[1][1]
+                self._readable(regs, ("reg", base), op, report, arith=True)
+                off = a[1][2]
+                if off[0] == "reg":
+                    self._readable(regs, off, op, report, arith=True)
+                self._drop_check(regs[a[0][1]], op, report)
+                regs[a[0][1]] = INT
+                i += 1
+                continue
+
+            if nm == "ioout":
+                base = a[0][1]
+                self._readable(regs, ("reg", base), op, report, arith=True)
+                off = a[0][2]
+                if off[0] == "reg":
+                    self._readable(regs, off, op, report, arith=True)
+                self._readable(regs, a[1], op, report, arith=True)
+                i += 1
+                continue
+
+            if nm == "embed":
+                dst = a[0][1]
+                kid = ("e", rite.name, op.index)
+                self._drop_check(regs[dst], op, report)
+                regs[dst] = ("key", kid, "ro")
+                if report:
+                    blob = self.prog.embeds[a[1][1]] if a[1][1] < len(self.prog.embeds) else b""
+                    rep.events.append(KeyEvent(
+                        rite.name, kid, f"embed {len(blob)}B ro", op.line))
+                    rep.keys_tracked += 1
                 i += 1
                 continue
 

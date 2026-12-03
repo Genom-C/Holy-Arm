@@ -104,7 +104,55 @@ ring. On a crash, the tape of the last instructions is printed with
 rites, IPs and source lines. A 60-line interpreter addition that turns
 "HA-F3001" from a mystery into a story.
 
-## Deliberately honest limitations (v0.2)
+## v0.3 "Solo" -- the guard becomes optional
+
+The boldest design decision in v0.3 is subtraction: the Witness, the
+transactional rites and the linear-key states are all OPTIONAL. A
+`.raw` directive (or `--no-guard`) selects the raw engine -- the same
+ISA with registers as plain words, alloc as a bump pointer and memory
+as bare RAM. The raw engine also serves as the performance baseline:
+benchmarks show it 3x+ faster than the guarded engine, which makes the
+cost of safety explicit instead of hidden.
+
+**The new ideas of v0.3, with ancestry:**
+
+* **MMIO bridge (`ioin`/`ioout`).** Ancestry: every microcontroller
+  datasheet ever printed. The new part: the device window is
+  deterministic (the rng is a seeded LCG, the timer counts executed
+  steps), so programs that talk to hardware stay reproducible in the
+  simulator AND run unchanged against real peripherals at the same
+  addresses on ARM boards.
+* **Register window (`mrs`/`msr`, `br`/`blr`).** Ancestry: ARM's own
+  MRS/MSR and BR/BLR. The new part: in a language where pc is an *op
+  index* and the call target space is the *rite table*, computed jumps
+  and computed calls become first-class without exposing fragile
+  addresses.
+* **Zero-dependency native builds (`ha build --elf`).** Ancestry: every
+  compiler backend; freestanding runtimes. The new part at the tooling
+  level: the assembler, the linker and the runtime are all pure Python
+  (the runtime is pure assembly text with raw syscalls), so a standalone
+  ARM64 executable is produced with no external tool at all -- and the
+  same text emitter output assembles with GNU as unchanged. One source
+  of truth, two consumers.
+* **Subset simulators (`ha elfrun`).** The native binaries are verified
+  end-to-end on any host: A64/A32 CPU models decode exactly what the
+  backend emits.
+
+## Deliberately honest limitations (v0.3)
+
+* Self-hosting is DESIGNED, not yet built: a Holy Arm interpreter
+  written in Holy Arm (tokenizer, parser, resolver, executor over one
+  arena block) is the roadmap headline for v0.4. The toolchain itself
+  still bootstraps through Python (stdlib only, no packages).
+* arm32 `--elf` is experimental: the a32 assembler/linker and its CPU
+  simulator are new; arm32 `.s` output (with the embedded pure-assembly
+  runtime) is the stable a32 path. a64 `--elf` is fully verified by the
+  a64 simulator and capstone in the test suite.
+* `mrs pc`/`mrs flags`/`msr flags` are simulator-only (no hardware
+  lowering); `mrs sp`/`mrs lr`/`msr sp` lower to real instructions.
+* On hardware, syscalls clobber x0/r0 -- programs that rely on x0
+  surviving `emit` should set x0 before `halt` (the simulator's
+  syscall model matches this).
 
 * Argument slots are typed `top` (int-or-key): key discipline *within*
   a rite is fully proven; across a call boundary the VM re-checks.
@@ -113,4 +161,4 @@ rites, IPs and source lines. A 60-line interpreter addition that turns
 * One file per program (stdlib modules are spliced, not linked).
 
 All of the above is roadmap, not hidden gaps -- and every claim in
-this document is checked by the 144-test suite in `tests/`.
+this document is checked by the 169-test suite in `tests/`.

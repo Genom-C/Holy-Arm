@@ -13,4 +13,5 @@ rite main:
     mov  x1, #'A'          ; char literals are immediates
     emit x1, char
     emit.s "\n"
+    mov  x0, #0            ; exit code (syscalls clobber x0 on hardware)
     halt

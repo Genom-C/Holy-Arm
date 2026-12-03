@@ -43,9 +43,13 @@ DSTS = {
     "alloc": (0,), "ldr": (0,), "ldrb": (0,),
     "pop": (0,), "hear": (0,), "get": (0,),
     "carve": (1, 2), "lend": (1,), "take": (0,),
+    "sdiv": (0,), "smod": (0,), "mulh": (0,),
+    "ioin": (0,), "embed": (0,), "mrs": (0,),
 }
-TERMINAL_END = ("b", "halt", "revert", "panic", "tail")
-SIM_ONLY = {"revert", "carve"}
+TERMINAL_END = ("b", "halt", "revert", "panic", "tail", "br")
+SIM_ONLY = {"revert", "carve", "mrs_pc", "mrs_flags", "msr_flags"}
+
+from .rt import runtime_text, ARENA_SIZE
 
 
 def emit(program, target: str) -> str:
@@ -106,10 +110,19 @@ def _emit_relics(program, L, a64):
         L.append(f"ha_relic_{name}: {word} {init & 0xFFFFFFFFFFFFFFFF}")
 
 
+def _emit_embeds(program, L):
+    if program.embeds:
+        L.append("")
+        L.append(".section .rodata")
+        for i, path in enumerate(program.embed_paths):
+            L.append(f".global ha_embed_{i}")
+            L.append(f'ha_embed_{i}: .incbin "{path}"')
+
+
 def _sim_only(op, what):
     raise HolyError(
         "HA-E0003", f"{what} needs the simulator",
-        f"`{what}` is transactional and simulator-only in v0.2",
+        f"`{what}` is simulator-only in v0.3",
         op.line, op.col,
         hint="keep such paths for simulation builds only")
 
@@ -174,6 +187,8 @@ def _emit_a64(program) -> str:
 
     _emit_strings(program, L)
     _emit_relics(program, L, a64=True)
+    _emit_embeds(program, L)
+    L.append(runtime_text("arm64", program.mode))
     L.append("")
     return "\n".join(L)
 
@@ -231,20 +246,29 @@ def _a64_op(program, op, mask):
             return out
         return [f"{nm}\t{d}, {x}, {M[a[2][1]]}"]
 
-    if nm in ("div", "mod"):
+    if nm in ("div", "mod", "sdiv", "smod"):
         d, x = M[a[0][1]], M[a[1][1]]
+        div = "sdiv" if nm in ("sdiv", "smod") else "udiv"
         if a[2][0] == "imm":
             out = _a64_load_imm("x17", a[2][1], mask)
-            if nm == "div":
-                out.append(f"udiv\t{d}, {x}, x17")
+            if nm in ("div", "sdiv"):
+                out.append(f"{div}\t{d}, {x}, x17")
             else:
-                out.append("udiv\tx16, " + x + ", x17")
+                out.append(f"{div}\tx16, " + x + ", x17")
                 out.append(f"msub\t{d}, x16, x17, {x}")
             return out
         y = M[a[2][1]]
-        if nm == "div":
-            return [f"udiv\t{d}, {x}, {y}"]
-        return [f"udiv\tx17, {x}, {y}", f"msub\t{d}, x17, {y}, {x}"]
+        if nm in ("div", "sdiv"):
+            return [f"{div}\t{d}, {x}, {y}"]
+        return [f"{div}\tx17, {x}, {y}", f"msub\t{d}, x17, {y}, {x}"]
+
+    if nm == "mulh":
+        d, x = M[a[0][1]], M[a[1][1]]
+        if a[2][0] == "imm":
+            out = _a64_load_imm("x17", a[2][1], mask)
+            out.append(f"umulh\t{d}, {x}, x17")
+            return out
+        return [f"umulh\t{d}, {x}, {M[a[2][1]]}"]
 
     if nm == "not":
         return [f"orn\t{M[a[0][1]]}, xzr, {M[a[1][1]]}"]
@@ -279,6 +303,10 @@ def _a64_op(program, op, mask):
         return [f"cbz\t{M[a[0][1]]}, .L_{a[1][1]}"]
     if nm == "cbnz":
         return [f"cbnz\t{M[a[0][1]]}, .L_{a[1][1]}"]
+    if nm == "br":
+        return [f"br\t{M[a[0][1]]}"]
+    if nm == "blr":
+        return [f"blr\t{M[a[0][1]]}"]
     if nm == "bl":
         return [f"bl\tha_{a[0][1]}"]
 
@@ -364,6 +392,59 @@ def _a64_op(program, op, mask):
             out.append(f"mov\t{M[a[0][1]]}, x0")
         return out
 
+    if nm == "mrs":
+        spec = a[1][1]
+        d = M[a[0][1]]
+        if spec == "sp":
+            return [f"mov\t{d}, sp"]
+        if spec == "lr":
+            return [f"mov\t{d}, x30"]
+        _sim_only(op, f"mrs {spec}")
+
+    if nm == "msr":
+        spec = a[0][1]
+        if spec == "sp":
+            return [f"mov\tsp, {M[a[1][1]]}"]
+        _sim_only(op, f"msr {spec}")
+
+    if nm == "ioin":
+        R, base = M[a[0][1]], M[a[1][1]]
+        off = a[1][2]
+        if off[0] == "imm":
+            v = off[1]
+            if 0 <= v <= 32760 and v % 8 == 0:
+                return [f"ldr\t{R}, [{base}, #{v}]"]
+            out = _a64_load_imm("x17", v, mask)
+            out.append(f"ldr\t{R}, [{base}, x17]")
+            return out
+        return [f"ldr\t{R}, [{base}, {M[off[1]]}]"]
+
+    if nm == "ioout":
+        # devices are real addresses: a plain store into the MMIO window
+        base = M[a[0][1]]
+        off = a[0][2]
+        out = []
+        addr_txt = None
+        if off[0] == "imm":
+            v = off[1]
+            if 0 <= v <= 32760 and v % 8 == 0:
+                addr_txt = f"[{base}, #{v}]"
+            else:
+                out += _a64_load_imm("x17", v, mask)
+                addr_txt = f"[{base}, x17]"
+        else:
+            addr_txt = f"[{base}, {M[off[1]]}]"
+        if a[1][0] == "imm":
+            out += _a64_load_imm("x16", a[1][1], mask)
+            out.append(f"str\tx16, {addr_txt}")
+        else:
+            out.append(f"str\t{M[a[1][1]]}, {addr_txt}")
+        return out
+
+    if nm == "embed":
+        d = M[a[0][1]]
+        return _a64_relic_addr(d, f"ha_embed_{a[1][1]}")
+
     if nm == "panic":
         i = a[0][1]
         return [f"adrp\tx0, .LC{i}", f"add\tx0, x0, :lo12:.LC{i}",
@@ -427,6 +508,8 @@ def _emit_a32(program) -> str:
 
     _emit_strings(program, L)
     _emit_relics(program, L, a64=False)
+    _emit_embeds(program, L)
+    L.append(runtime_text("arm32", program.mode))
     L.append("")
     return "\n".join(L)
 
@@ -473,10 +556,9 @@ def _a32_op(program, op):
             return out
         return [f"{nm}\t{d}, {x}, {M[a[2][1]]}"]
 
-    if nm in ("div", "mod"):
-        # the EABI helper returns quotient in r0, remainder in r1 and
-        # works on every ARMv7 (and older EABI) silicon
+    if nm in ("div", "mod", "sdiv", "smod"):
         d = M[a[0][1]]
+        signed = nm in ("sdiv", "smod")
         if a[2][0] == "imm":
             big = a[2][1] > 0x7FFFFFFF or a[2][1] < 0
             out = _a32_load_imm("r1", a[2][1]) if not big else \
@@ -488,11 +570,38 @@ def _a32_op(program, op):
         if x != "r0":
             out.append(f"mov\tr0, {x}")
         elif a[2][0] != "imm" and M[a[2][1]] == "r0":
-            # divisor is also r0: it was already copied to r1 above
-            pass
-        out.append("bl\t__aeabi_uidivmod")
-        out.append(f"mov\t{d}, {'r0' if nm == 'div' else 'r1'}")
+            pass  # divisor was already copied to r1 above
+        out.append("bl\t" + ("ha_rt_sdivmod" if signed else "ha_rt_udivmod"))
+        out.append(f"mov\t{d}, {'r0' if nm in ('div', 'sdiv') else 'r1'}")
         return out
+
+    if nm == "mulh":
+        d, x = M[a[0][1]], M[a[1][1]]
+        # lo scratch: r12, or r14 when r12 is the destination
+        lo = "r12" if d != "r12" else "r14"
+        if lo in (M[a[1][1]], (M[a[2][1]] if a[2][0] != "imm" else None)):
+            lo = "r14" if lo == "r12" else "r12"
+        if lo in (M[a[1][1]], (M[a[2][1]] if a[2][0] != "imm" else None)):
+            # both natural scratches are operands: park r12 on the stack
+            if a[2][0] == "imm":
+                out = ["push\t{r12}"]
+                out += _a32_load_imm("r12", a[2][1])
+                out.append(f"umull\t{lo}, {d}, {x}, r12")
+                out.append("pop\t{r12}")
+                return out
+            y = M[a[2][1]]
+            if y == "r12":
+                # move y aside into r14 (r14 is free in the body)
+                out = [f"mov\tr14, {y}", "push\t{r12}",
+                       f"umull\tr12, {d}, {x}, r14", "pop\t{r12}"]
+                return out
+            out = ["push\t{r12}", f"umull\t{lo}, {d}, {x}, {y}", "pop\t{r12}"]
+            return out
+        if a[2][0] == "imm":
+            out = _a32_load_imm("r14", a[2][1])
+            out.append(f"umull\t{lo}, {d}, {x}, r14")
+            return out
+        return [f"umull\t{lo}, {d}, {x}, {M[a[2][1]]}"]
 
     if nm == "not":
         return [f"mvn\t{M[a[0][1]]}, {M[a[1][1]]}"]
@@ -527,6 +636,10 @@ def _a32_op(program, op):
         return [f"cmp\t{M[a[0][1]]}, #0", f"beq\t.L_{a[1][1]}"]
     if nm == "cbnz":
         return [f"cmp\t{M[a[0][1]]}, #0", f"bne\t.L_{a[1][1]}"]
+    if nm == "br":
+        return [f"bx\t{M[a[0][1]]}"]
+    if nm == "blr":
+        return [f"blx\t{M[a[0][1]]}"]
     if nm == "bl":
         return [f"bl\tha_{a[0][1]}"]
 
@@ -612,6 +725,57 @@ def _a32_op(program, op):
         if a[0][1] != 0:
             out.append(f"mov\t{M[a[0][1]]}, r0")
         return out
+
+    if nm == "mrs":
+        spec = a[1][1]
+        d = M[a[0][1]]
+        if spec == "sp":
+            return [f"mov\t{d}, sp"]
+        if spec == "lr":
+            return [f"mov\t{d}, lr"]
+        _sim_only(op, f"mrs {spec}")
+
+    if nm == "msr":
+        spec = a[0][1]
+        if spec == "sp":
+            return [f"mov\tsp, {M[a[1][1]]}"]
+        _sim_only(op, f"msr {spec}")
+
+    if nm == "ioin":
+        R, base = M[a[0][1]], M[a[1][1]]
+        off = a[1][2]
+        if off[0] == "imm":
+            v = off[1]
+            if 0 <= v <= 4095:
+                return [f"ldr\t{R}, [{base}, #{v}]"]
+            raise HolyError(
+                "HA-E0003", "offset out of A32 emitter range",
+                f"ioin offset {v} exceeds 0..4095 (A32 emitter)",
+                op.line, op.col)
+        return [f"ldr\t{R}, [{base}, {M[off[1]]}]"]
+
+    if nm == "ioout":
+        base = M[a[0][1]]
+        off = a[0][2]
+        if off[0] == "imm":
+            v = off[1]
+            if not 0 <= v <= 4095:
+                raise HolyError(
+                    "HA-E0003", "offset out of A32 emitter range",
+                    f"ioout offset {v} exceeds 0..4095 (A32 emitter)",
+                    op.line, op.col)
+            addr_txt = f"[{base}, #{v}]"
+        else:
+            addr_txt = f"[{base}, {M[off[1]]}]"
+        if a[1][0] == "imm":
+            out = _a32_load_imm("r14", a[1][1])
+            out.append(f"str\tr14, {addr_txt}")
+            return out
+        return [f"str\t{M[a[1][1]]}, {addr_txt}"]
+
+    if nm == "embed":
+        d = M[a[0][1]]
+        return [f"ldr\t{d}, =ha_embed_{a[1][1]}"]
 
     if nm == "panic":
         i = a[0][1]

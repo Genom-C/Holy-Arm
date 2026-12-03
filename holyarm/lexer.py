@@ -41,10 +41,22 @@ def tokenize(src: str):
                 i += 1
                 col += 1
             continue
-        if ch == "." and i + 1 < n and src[i + 1] in "3264":
-            toks.append(("mode", src[i:i + 3], line, col))
-            advance(3)
-            continue
+        if ch == ".":
+            if src[i:i + 3] in (".32", ".64"):
+                toks.append(("mode", src[i:i + 3], line, col))
+                advance(3)
+                continue
+            j = i + 1
+            while j < n and (src[j].isalpha() or src[j] == "_"):
+                j += 1
+            word = src[i:j]
+            if word in (".raw", ".const"):
+                toks.append(("directive", word, line, col))
+                advance(j - i)
+                continue
+            raise syntax_error(
+                f"unknown directive '{word}'", line, col,
+                hint="known: .32 .64 .raw .const")
         if ch == ":":
             toks.append(("colon", ch, line, col))
             advance(1)
@@ -63,6 +75,13 @@ def tokenize(src: str):
             continue
         if ch == "#":
             j = i + 1
+            if j < n and (src[j].isalpha() or src[j] == "_"):
+                k = j
+                while k < n and (src[k].isalnum() or src[k] in "_."):
+                    k += 1
+                toks.append(("cst", src[j:k], line, col))
+                advance(k - i)
+                continue
             sign = 1
             if j < n and src[j] in "+-":
                 if src[j] == "-":

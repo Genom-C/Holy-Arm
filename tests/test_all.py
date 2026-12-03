@@ -523,7 +523,7 @@ class TestShippedExamples(unittest.TestCase):
 
 class TestVersion(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(__version__, "0.2.0")
+        self.assertEqual(__version__, "0.3.0")
 
 
 # ==========================================================================
@@ -1422,6 +1422,21 @@ class TestEmittersV02(unittest.TestCase):
         self.assertIn("mul\tx20, x19, x17", asm)
 
     def test_a32_div_mod_use_eabi_helper(self):
+        # v0.3: division goes through the embedded soft-division runtime
+        # (zero C, zero libgcc); the EABI helper is gone.
+        src = """.64
+rite main:
+    mov x0, #17
+    mov x1, #5
+    div x2, x0, x1
+    halt
+"""
+        asm = emit(parse(src), "arm32")
+        self.assertIn("bl\tha_rt_udivmod", asm)
+        self.assertNotIn("__aeabi", asm)
+        self.assertIn("ha_rt_udivmod:", asm)
+
+    def _old_eabi_check_removed(self):
         src = "rite main:\n mov x4, #17\n div x5, x4, #5\n mod x6, x4, x5\n halt\n"
         asm = emit(parse(src), "arm32")
         self.assertIn("bl\t__aeabi_uidivmod", asm)
@@ -1543,7 +1558,7 @@ class TestCliV02(unittest.TestCase):
         with redirect_stdout(buf):
             rc = main(["--version"])
         self.assertEqual(rc, 0)
-        self.assertIn("0.2.0", buf.getvalue())
+        self.assertIn("0.3.0", buf.getvalue())
 
 
 if __name__ == "__main__":
