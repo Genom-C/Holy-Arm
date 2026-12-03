@@ -1,395 +1,420 @@
 <div align="center">
 
 ```
-                        _   _
-       *  .  .        | | | |   ___  _   _ ___ ____ _        _  _
-    ______/_\_        | |_| |  / _ \| | | / __|__ /| |__  __| || |
-   /  _______\ \      |  _  | | (_) | |_| \__ \ |_ \ '__ \/ _` |__ <  v0.1.0
-  |  |  ___  |  |     |_| |_|  \___/ \__,_|___/___/|_/_/\__,_|___/ "First Light"
-   \  \_____/ _ /
-    \________/ \ \      H O L Y   A R M
-      '----'    \_'     the blessed assembly language for ARM 32 / 64
-         ~ halo ~
+                          .  *  .
+                       *  _______  *
+                        /  _____  \
+                       |  | halo |  |
+                        \  \_____/  /
+                          \_______/
 ```
 
-**Assembly kept its power. Lost its knives.**
+# H O L Y   A R M
 
-*Linear keys* &nbsp;·&nbsp; *Atomic rites* &nbsp;·&nbsp; *A built-in proof Witness*
+**The blessed assembly language for ARM 32/64**
 
-[![License: GPLv3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.8%2B-informational)](https://www.python.org/)
-[![Platform](https://img.shields.io/badge/target-ARMv7%20%7C%20AArch64-critical)](#building-for-real-hardware)
-[![Tests](https://img.shields.io/badge/tests-55%20passing-brightgreen)](#testing)
-[![Status](https://img.shields.io/badge/status-v0.1%20First%20Light-orange)](#roadmap)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org)
+[![Version](https://img.shields.io/badge/version-0.2.0%20%22Vesper%22-8A2BE2.svg)](#changelog)
+[![Tests](https://img.shields.io/badge/tests-144%20passing-brightgreen.svg)](#run-the-test-suite)
+[![Platform](https://img.shields.io/badge/platform-ARM32%20%7C%20ARM64%20%7C%20simulator-orange.svg)](#the-simulator)
+
+*linear keys . atomic rites . a built-in Witness . lend/take . relics . tail calls . a stdlib*
+
+**assembly, but blessed**
+
+[Quick Start](#quick-start) • [Why](#why-holy-arm) • [The Ideas](#the-ideas--what-is-actually-new) • [ISA](#instruction-set) • [Stdlib](#standard-library) • [Termux](#install-on-termux-android) • [Docs](#documentation)
 
 </div>
 
 ---
 
-## Why Holy Arm exists
+## What is Holy Arm?
 
-Raw assembly gives you the whole machine -- including the ability to
-shoot your own memory. Holy Arm keeps the machine **bare metal** but
-removes the ways you can hurt yourself, using three ideas that (to the
-best of our knowledge) no shipped language has ever combined at the
-assembly level:
+Holy Arm is a **low-level scripting language at assembly grade** that
+targets **ARM 32-bit and 64-bit** and ships with a **deterministic
+simulator**. You write registers, labels and branches -- and get four
+things raw assembly never had:
 
-| | Idea | In one line |
+| Pillar | One line | Where to look |
 |---|---|---|
-| **1** | **Linear Keys** | memory is reachable *only* through move-only capability registers -- Rust's ownership discipline, written in assembly vocabulary |
-| **2** | **Atomic Rites** | every routine is a database transaction: `ret` commits, `revert`/fault rolls back -- all-or-nothing assembly |
-| **3** | **The Witness** | a built-in static prover refuses unsafe programs *before* instruction one, and shows you the proof |
+| **Linear Keys** | memory is reachable only through move-only capability registers | `examples/keys_buffer.ha` |
+| **Atomic Rites** | every routine commits all-or-nothing; faults roll back the whole chain | `examples/atomic_rites.ha` |
+| **The Witness** | a built-in static prover refuses unsafe programs *before* they run, with precise diagnostics | `ha prove` |
+| **The Stdlib** | `math / mem / str / io / random / assert`, one `.use` away | `examples/stdlib_demo.ha` |
 
-A fault in Holy Arm cannot leave a half-written heap. A use-after-free
-is refused *by the toolchain*, not discovered in production. And the
-same file can still be lowered to real A64/A32 code, because on real
-silicon the proof -- not the hardware -- is your guardian.
+v0.2 "Vesper" adds **`lend`/`take` (borrow-checked assembly)**,
+**`carve` (ownership-conserving key splitting)**, **`tail` (proper tail
+calls with transactional frames)**, **`panic` (the crash that cannot
+leak)**, **`relics` (named globals that respect rollback)**, **unsigned
+branches**, **a machine stack**, **`hear`**, and a **black-box flight
+recorder** on every crash. See [The Ideas](#the-ideas--what-is-actually-new).
 
-> Full design rationale and honest novelty analysis:
-> [docs/DESIGN.md](docs/DESIGN.md) · Formal behavior: [docs/SPEC.md](docs/SPEC.md)
+```console
+$ ha run examples/keys_buffer.ha
+285
+halted: exit=0 steps=74 rites committed=1 reverted=0
+```
 
 ---
 
-## Table of contents
-
-1. [Install (Termux first)](#install)
-2. [60-second tour](#60-second-tour)
-3. [The Witness in action](#the-witness-in-action)
-4. [The transactional machine](#the-transactional-machine)
-5. [Language](#language)
-6. [Instruction set](#instruction-set)
-7. [Calling convention](#calling-convention)
-8. [Building for real hardware](#building-for-real-hardware)
-9. [Architecture](#architecture)
-10. [Project layout](#project-layout)
-11. [Testing](#testing)
-12. [Roadmap](#roadmap)
-13. [License](#license)
-
----
-
-<a name="install"></a>
-## Install
-
-### Termux (Android -- ARM in your pocket)
-
-```bash
-# one-shot installer
-curl -sSL https://raw.githubusercontent.com/Genom-C/Holy-Arm/main/install.sh | bash
-```
-
-or by hand:
-
-```bash
-pkg update && pkg install python git clang
-git clone https://github.com/Genom-C/Holy-Arm.git
-cd Holy-Arm
-pip install .            # provides the `ha` command
-ha run examples/fib.ha   # -> 55
-```
+## Quick Start
 
 ### Linux / macOS / Windows (WSL)
 
 ```bash
 git clone https://github.com/Genom-C/Holy-Arm.git
 cd Holy-Arm
-pip install .
-ha --help
+pip install .          # or: python3 ha ... without installing
 ```
 
-### Zero-install (any OS with Python)
+### Install on Termux (Android)
 
 ```bash
-git clone https://github.com/Genom-C/Holy-Arm.git && cd Holy-Arm
-python3 ha run examples/hello.ha
+pkg update -y && pkg install python git clang
+curl -sSL https://raw.githubusercontent.com/Genom-C/Holy-Arm/main/install.sh | bash
 ```
 
----
+or by hand:
 
-<a name="60-second-tour"></a>
-## 60-second tour
+```bash
+pkg update -y && pkg install python git clang
+git clone https://github.com/Genom-C/Holy-Arm.git
+cd Holy-Arm
+pip install .
+ha run examples/hello.ha
+```
+
+> The phone you are holding is an ARM machine. Holy Arm's `ha build`
+> emits **native A64/A32 assembly** -- your phone can run your programs
+> on real silicon, with the Witness' static guarantees carried over.
+
+### First steps
+
+```console
+$ ha run examples/hello.ha          # simulate on the HA-VM
+Holy Arm, armored in safety.
+A
+halted: exit=0 steps=5 rites committed=1 reverted=0
+
+$ ha prove examples/keys_buffer.ha  # ask the Witness for a proof
+key lifecycle
+  key#0      alloc 64B rw@15 -> write@19 -> read@26 -> sealed read-only@32 -> freed@33
+
+RESULT: PROVEN SAFE -- 18 ops in 1 rite(s), 1 load(s) and 1 store(s) proven, 1 key(s) tracked, 0 lend(s) checked
+
+$ ha isa                            # the full instruction set
+$ ha stdlib                         # the shipped modules
+$ ha build examples/fib.ha --emit arm64 -o fib.s     # real ARM assembly
+$ cc runtime/ha_rt.c fib.s -o fib && ./fib           # native run (Termux: pkg install clang)
+```
+
+### Your first rite
 
 ```armasm
 .64
 rite main:
-    alloc x0, #64, rw      ; a KEY: 64 bytes, read+write -- a value, not a pointer
-    mov   x1, #0
-fill:
-    mul   x2, x1, x1       ; x2 = i*i
-    strb  x2, [x0, x1]     ; store THROUGH the key -- bounds-checked, proof-checked
-    add   x1, x1, #1
-    cmp   x1, #10
-    b.lt fill
-    seal  x0, ro           ; forever read-only, one way
-    free  x0               ; the key is consumed -- exactly once, ever
+    alloc x0, #32, rw         ; a key: bounds + permission, one owner
+    mov   x1, #'H'
+    strb  x1, [x0]            ; memory is ONLY reachable through keys
+    ldrb  x2, [x0]
+    emit  x2, char
+    emit.s "\n"
+    free  x0                  ; exactly once -- proven, not hoped
     halt
 ```
 
-Five things to notice:
-
-* **No pointers.** `[x0]` is legal *only* when `x0` holds a key. An
-  integer in `x0` is refused by the Witness and faults in the VM.
-* **`mov` of a key is a move.** The source register dies. Two live
-  references to one buffer cannot exist. Aliasing is impossible by
-  construction.
-* **`alloc` is your `malloc`** -- and `free` consumes the key. A
-  forgotten `free` is a compile-time error (`HA-E1004 leaked key`).
-* **`seal` downgrades forever.** A sealed key rejects stores -- proven
-  statically when visible, faulting dynamically when not.
-* **`.64` / `.32`** is one source for both ARM widths.
+Save as `hello.ha`, run `ha run hello.ha`.
 
 ---
 
-<a name="the-witness-in-action"></a>
-## The Witness in action
+## Why Holy Arm?
 
-Take `examples/refused_copy.ha` -- it moves a key, then tries the dead
-register:
+Assembly gives you everything and protects nothing. Managed languages
+protect you and give you nothing. Holy Arm refuses the trade:
 
-```console
-$ ha run examples/refused_copy.ha
-HA-E1002 [error]: use of a moved away key
-  --> line 29, col 5
-   |
-29 |     str   x1, [x0]          ; REFUSED: x0 was moved away
-   |     ^
-this key was already moved away; dead keys cannot be used
-hint: every key lives exactly once -- allocate a fresh one
+| | C / asm | Rust | Holy Arm |
+|---|---|---|---|
+| register/label programming | yes | no | **yes** |
+| memory safety | no | **yes** | **yes (proven)** |
+| aliasing impossible by construction | no | borrows | **yes (linear keys)** |
+| every call atomic (all-or-nothing) | no | no | **yes** |
+| crash that cannot corrupt state | no | panic (best effort) | **yes (rollback)** |
+| borrow checking | no | **yes** | **yes (`lend`/`take`)** |
+| proper tail calls | no | no | **yes (transactional)** |
+| runs on bare-metal ARM | **yes** | **yes** | **yes** |
+| deterministic simulator + proof certificate | no | no | **yes** |
 
-RESULT: REFUSED -- 1 error(s)
-```
-
-And a healthy program gets a **proof report** (`ha prove`):
-
-```console
-$ ha prove examples/keys_buffer.ha
-key lifecycle
-  key#0      alloc 64B rw@15 -> write@19 -> read@26 -> sealed read-only@32 -> freed@33
-
-RESULT: PROVEN SAFE -- 18 ops in 1 rite(s), 1 load(s) and 1 store(s) proven,
-1 key(s) tracked
-```
-
-Four laws, proven per rite: **key discipline** (no copy, no alias, no
-leak), **bounded memory** (static accesses inside bounds), **total
-init** (no uninitialized reads), **key purity** (keys never enter
-arithmetic). Whatever the Witness cannot prove, the VM still checks at
-run-time -- two independent layers.
+The pitch in one line: **Rust's discipline, expressed with assembly
+vocabulary, executed transactionally, on real ARM silicon.**
 
 ---
 
-<a name="the-transactional-machine"></a>
-## The transactional machine
+## The Ideas -- what is actually new
 
-`examples/atomic_rites.ha` -- a helper writes `77` over our `111`,
-then calls `revert`:
+Honest engineering: each idea below states its ancestry and what we
+believe is genuinely new. Full discussion in [`docs/DESIGN.md`](docs/DESIGN.md).
+
+### 1. Linear Keys -- ownership inside an assembly language
+
+`alloc` mints a **key**: a first-class capability (bounds + permissions)
+living in a register. Keys are *linear* -- `mov` moves them (the source
+dies), they cannot be copied, cast, stored or arithmeticked, and a
+second reference to a region **cannot be minted**. Rust-grade aliasing
+safety, at the register level.
+
+### 2. Atomic Rites -- every routine is a database transaction
+
+On entry, a rite snapshots the machine (registers, flags, keys, relics,
+stack pointer, heap via 4 KiB copy-on-write pages). `ret` commits;
+`revert`, `panic` or any fault rolls back. A fault mid-program cannot
+leave a half-written heap -- the machine never rests in a corrupted
+state, and it tells you exactly which rites were undone.
+
+### 3. The Witness -- prove before it runs
+
+Before a program runs, a flow-sensitive abstract interpreter (loop
+fixpoints, path joins) proves six laws -- or refuses with a caret-pointed
+diagnostic and a concrete hint:
+
+```
+L1  key discipline     no copy, no alias, no use-after-move, no leak
+L2  bounded memory     static accesses proven inside their key
+L3  total init         no register read before written
+L4  key purity         keys never become numbers
+L5  lend discipline    borrows taken back; frozen owners untouchable
+L6  clean exits        ret/halt leak nothing; revert/panic need no proof
+```
+
+`ha prove --cert proof.txt` writes a human-readable certificate of what
+was proven.
+
+### 4. Lend / Take -- borrow-checked assembly (new in v0.2)
 
 ```armasm
-rite ghost:
-    mov   x4, #77
-    str   x4, [x0]         ; 77 overwrites 111 (transiently!)
-    revert                 ; ...undo everything this rite did
+alloc x0, #16, rw
+lend  x0, x1            ; x1 holds a live BORROW; x0 is frozen
+str   x5, [x1]          ; write through the borrow
+; str x5, [x0]          <-- REFUSED by the Witness: owner is frozen
+take  x1, x0            ; hand it back; the owner wakes
+free  x0
 ```
 
-```console
-$ ha run examples/atomic_rites.ha
-111
-halted: exit=0 steps=11 rites committed=1 reverted=1
+A frozen owner cannot be accessed, moved, sealed or freed. A borrow
+cannot be freed, re-lent or sealed, and cannot cross a call or a
+tail-call. The Witness enforces all of it statically; the VM re-checks
+dynamically. Borrow checking has never reached assembly before.
+
+### 5. Carve -- split one owner into exactly two (new in v0.2)
+
+```armasm
+alloc x0, #64
+carve x0, x4, x5        ; one key dies; two live keys are born
+                        ; x4 = bytes 0..31, x5 = bytes 32..63
 ```
 
-`111` survives, because a rite is a **transaction**: registers, the
-key table, the heap and every written 4 KiB page (copy-on-write)
-snapshots on entry and either **commits** (`ret`) or **rolls back**
-(`revert` / fault). Even a crash is civilized -- `safe_crash.ha`
-computes a bad offset at run-time:
+Ownership is conserved: nothing aliased, nothing shared, and each
+half's bounds are statically proven (an access outside a half is a
+compile-time refusal).
 
-```console
-$ ha run examples/safe_crash.ha
-HA-F3001 [runtime fault]: out-of-bounds access blocked
-  --> line 25
-   |
-25 |     str   x1, [x0, x2]     ; BLOCKED: byte 64..71 of a 16-byte key
-   | ^
-`str` touches byte 64..71 of a 16B key in x0
-hint: the machine rolled back to protect memory
+### 6. Tail calls with transactional frames (new in v0.2)
 
-rollback: rites [main] were atomically undone -- no partial state survived
+`tail f` dissolves the current frame *without* committing or rolling
+back: the callee **inherits** the frame's effects, page backups merge
+downwards, and an entire tail-chain is ONE transaction. Constant-stack
+loops that still undo atomically -- and `revert` inside any link of the
+chain undoes every write the chain ever made.
+
+### 7. Panic -- the crash that cannot leak (new in v0.2)
+
+```armasm
+panic "the ritual failed -- nothing survives"
 ```
 
-The same program in C would silently corrupt memory. Here the machine
-would not even *hold* a half-written state.
+No cleanup code, no cleanup proof: rollback IS the cleanup. The whole
+call chain unwinds atomically and the **black box** prints the tape of
+the last executed instructions with source lines:
+
+```
+HA-F3015 [runtime fault]: panic
+the ritual failed -- nothing survives
+rollback: rites [main, doomed] were atomically undone -- no partial state survived
+black box (last instructions before the crash)
+  step        6  doomed:1    (line 26)  str x4 [x0]
+  step        7  doomed:2    (line 27)  panic "the ritual failed -- nothing survives"
+```
+
+### 8. The Reliquary -- globals that respect rollback (new in v0.2)
+
+```armasm
+relic counter: word #0       ; a named global, guarded by get/set
+
+rite tick:
+    get x1, counter
+    add x1, x1, #1
+    set x1, counter
+    ret
+```
+
+Relics never alias anything (only `get`/`set` reach them), and they are
+**part of the transactional state**: revert, panic or a fault rolls the
+relics back too. Even the stdlib's dice un-roll.
 
 ---
 
-<a name="language"></a>
-## Language
+## Instruction Set (v0.2)
 
-```ebnf
-program  := [".32" | ".64"] rite+            ; width first, then rites
-rite     := "rite" IDENT ":" { label | instruction | comment }
-comment  := ";" ... | "//" ...
-immediates := #42  #-7  #0xFF  #'A'
-memory   := [xk]  |  [xk, #off]  |  [xk, xr] ; always through a key
+```console
+$ ha isa
 ```
 
-* Registers `x0..x15` -- width-polymorphic (32-bit inside `.32`).
-  Reserved: `x13` (sp), `x14` (lr), `x15` (emitter scratch).
-* Values wrap two's-complement at the machine width.
-* Flags: `Z`, `N` from `cmp`; branches `b.lt/le/gt/ge` read the sign
-  (no overflow flag in v0.1 -- documented in the spec).
-
-<a name="instruction-set"></a>
-### Instruction set (v0.1 -- `ha isa` prints this)
-
-| group | instructions |
+| group | mnemonics |
 |---|---|
 | data | `mov` |
-| arithmetic | `add` `sub` `mul` `and` `orr` `eor` `lsl` `lsr` `asr` `cmp` |
-| control | `b` `b.eq` `b.ne` `b.lt` `b.le` `b.gt` `b.ge` `cbz` `cbnz` `bl` `ret` `halt` |
-| keys | `alloc` `seal` `free` |
-| memory | `ldr` `str` `ldrb` `strb` |
-| console | `emit` (dec/hex/char) `emit.s` |
-| transaction | `revert` |
-| other | `nop` |
+| arithmetic | `add sub mul div mod and orr eor not neg lsl lsr asr cmp` |
+| branches (signed) | `b b.eq b.ne b.lt b.le b.gt b.ge` |
+| branches (unsigned) | `b.hs b.lo b.hi b.ls` |
+| compare-and-branch | `cbz cbnz` |
+| calls | `bl tail ret halt` |
+| machine stack | `push pop` (x13, 64 KiB, 16-byte slots) |
+| keys | `alloc carve seal lend take free` |
+| memory (through keys) | `ldr ldrb str strb` |
+| relics | `get set` + the `relic name: word\|byte #init` declaration |
+| console / input | `emit emit.s hear` |
+| transactional | `revert panic` |
+| misc | `nop` |
 
-<a name="calling-convention"></a>
-### Calling convention
-
-| group | registers | rule |
-|---|---|---|
-| arguments / returns | `x0`-`x3` | caller-saved; **keys return in their slot** |
-| callee-saved | `x4`-`x11` | preserved across `bl` (the emitter saves what each rite writes) |
-| caller-saved | `x12` | clobbered by `bl`; holding a key here is refused |
-| reserved | `x13` `x14` `x15` | sp / lr / scratch |
-
-Return value: `x0`. A rite that receives a key **must** return it in
-its argument slot or `free` it.
+Machine widths: `.32` and `.64` -- the same source file, two machines.
+Every arithmetic op wraps modulo the machine width, exactly like silicon.
 
 ---
 
-<a name="building-for-real-hardware"></a>
-## Building for real hardware
+## The Simulator
 
-The Witness must prove a program before it may target silicon:
+The HA-VM is a deterministic 32/64-bit ARM-flavoured machine:
+16 registers, Z/N/C flags, a 64 KiB machine stack, a 4 KiB-page
+copy-on-write heap, relic storage, a step budget against infinite
+loops, and the black-box flight recorder.
 
 ```console
-$ ha build examples/fib.ha --emit arm64 -o fib.s
-emitted fib.s (arm64)
-
-$ cc runtime/ha_rt.c fib.s -o fib && ./fib      # Termux: pkg install clang
-55
+$ ha run examples/fib.ha --trace    # watch every step
+[     1 main:0] mov x0, #10         | x0=0x000000000000000a ...
 ```
 
-| target | flag | ISA |
-|---|---|---|
-| AArch64 phones / SBCs | `--emit arm64` | ARMv8-A, registers `x0..x30` |
-| 32-bit ARM | `--emit arm32` | ARMv7-A, registers `r0..r12` |
-
-What changes on hardware: keys become plain addresses, `alloc/free`
-call the tiny runtime (`runtime/ha_rt.c`), and `seal` emits *no
-code at all* -- the permission was already proven. The static
-guarantee travels with your binary; the dynamic checks stay behind in
-the simulator. `revert` is simulator-only in v0.1.
+Deterministic by design: the same program always produces the same
+run -- including the random module's dice (see below).
 
 ---
 
-<a name="architecture"></a>
-## Architecture
+## Standard Library
 
-```
-            examples/*.ha
-                 |
-                 v
-   +---------- LEXER ----------+
-   |  tokens, exact positions  |
-   +---------------------------+
-                 v
-   +---------- PARSER ---------+
-   |  ISA-validated IR, rites  |
-   +---------------------------+
-                 v
-   ++++++++++++ WITNESS ++++++++++++
-   +  abstract interpreter:        +
-   +  CFG blocks, loop fixpoints,  +
-   +  path joins, key lifecycles   +
-   +++++++++++++++++++++++++++++++++
-        |                       |
-        v (refused?)            v (proven)
-   HA-Exxxx + caret      +---------------- HA-VM ----------------+
-   precise diagnostics   | deterministic 32/64-bit simulator      |
-   (run/prove/build      | atomic rites, page-CoW rollback,       |
-    all refuse)          | key table, faults -> cascade rollback  |
-                         +------------------+---------------------+
-                                            |
-                                            v
-                              +---------- EMITTER ----------+
-                              | A64: movz/movk, stp/ldp ...  |
-                              | A32: movw/movt, push/pop ... |
-                              +---------------+--------------+
-                                              v
-                              cc runtime/ha_rt.c out.s -o demo
+Six modules, written **in Holy Arm itself**, proven by the same Witness,
+width-polymorphic, one `.use` away:
+
+| module | rites |
+|---|---|
+| `.use math` | `math_abs math_min math_max math_pow math_gcd math_sqrt` |
+| `.use mem` | `mem_set mem_zero mem_copy mem_eq` |
+| `.use str` | `str_len str_eq emit_str str_chr itoa atoi` |
+| `.use io` | `io_print_i64 io_eol io_print_ln` |
+| `.use random` | `random_seed random_next random_below` (deterministic, rollback-aware) |
+| `.use assert` | `assert_eq assert_ne assert_zero assert_true` (panic on violation) |
+
+```console
+$ ha run examples/stdlib_demo.ha
+6
+45
+404
+halted: exit=0 steps=291 rites committed=16 reverted=0
 ```
 
-<a name="project-layout"></a>
+Full API: [`docs/STDLIB.md`](docs/STDLIB.md).
+
+---
+
+## Hardware: real ARM silicon
+
+The Witness must prove a program before it may target hardware. Then:
+
+```console
+$ ha build examples/fib.ha --emit arm64 -o fib.s      # AArch64
+$ cc runtime/ha_rt.c fib.s -o fib && ./fib
+
+$ ha build examples/fib.ha --emit arm32 -o fib32.s    # ARMv7-A
+$ cc runtime/ha_rt.c fib32.s -o fib32 && ./fib32
+```
+
+On silicon, keys become plain addresses -- but the *static proof*
+(permission discipline, no leaks, bounded accesses) is inherited from
+the Witness, which refused to emit anything unsafe in the first place.
+
+---
+
+## Run the test suite
+
+144 tests cover the lexer, parser, Witness, VM, both emitters, the
+loader, every stdlib module, every shipped example and the CLI:
+
+```console
+$ ha test
+Ran 144 tests in 0.17s
+OK
+```
+
+---
+
+## Examples
+
+| file | what it shows |
+|---|---|
+| `hello.ha` | first words |
+| `sum100.ha` | the classic loop |
+| `fib.ha` | recursion across rites |
+| `keys_buffer.ha` | linear keys in earnest |
+| `atomic_rites.ha` | `revert` as an instruction |
+| `refused_copy.ha` | the Witness refusing a copy |
+| `safe_crash.ha` | a fault caught, rolled back, explained |
+| `borrowed_pen.ha` | `lend`/`take` -- borrow-checked assembly |
+| `tail_spin.ha` | tail calls: constant-stack loops |
+| `carve_me.ha` | `carve` -- one owner becomes two |
+| `panic_button.ha` | `panic` -- the crash that cannot leak |
+| `holy_dice.ha` | deterministic, rollback-aware randomness |
+| `stdlib_demo.ha` | the stdlib at work |
+
+---
+
+## Documentation
+
+* [`docs/SPEC.md`](docs/SPEC.md) -- the complete language specification (v0.2)
+* [`docs/DESIGN.md`](docs/DESIGN.md) -- the ideas, their ancestry, what is genuinely new
+* [`docs/STDLIB.md`](docs/STDLIB.md) -- the standard library API
+
 ## Project layout
 
 ```
 Holy-Arm/
-├── ha                    # zero-install launcher (./ha run ...)
-├── holyarm/              # the toolchain -- fully modular
-│   ├── lexer.py          # tokens with exact line:col
-│   ├── parser.py         # ISA-validated IR
-│   ├── isa.py            # single table of truth for all mnemonics
-│   ├── witness.py        # the static prover (abstract interpreter)
-│   ├── vm.py             # 32/64-bit simulator with atomic rites
-│   ├── emit_arm.py       # A64 / A32 lowering
-│   ├── errors.py         # structured diagnostics + carets + hints
-│   └── cli.py            # ha run | prove | build | isa | test
-├── examples/             # runnable + one intentional refusal
-├── tests/                # 55 tests: lexer..emitters, VM, witness
-├── docs/                 # SPEC.md (behavior) · DESIGN.md (novelty)
-├── runtime/ha_rt.c       # tiny C runtime for emitted assembly
-├── install.sh            # Termux one-shot installer
-└── LICENSE               # GPLv3
+  ha                  # run the toolchain from a checkout (no install)
+  holyarm/            # lexer . parser . witness . vm . emitters . cli
+    stdlib/           # math . mem . str . io . random . assert  (.ha)
+  runtime/ha_rt.c     # 60-line C runtime for hardware builds
+  examples/           # 13 annotated programs
+  tests/              # 144 tests
+  docs/               # SPEC . DESIGN . STDLIB
+  install.sh          # Termux one-shot installer
 ```
 
-<a name="testing"></a>
-## Testing
-
-```console
-$ ha test
-Ran 55 tests in 0.05s
-OK
-```
-
-The suite covers the lexer, parser, every Witness law (positive and
-negative), VM semantics (loops, calls, transactions, faults, rollback,
-32/64-bit wrap), both emitters, and every shipped example. The console
-outputs shown above are real transcripts of these tests passing.
-
----
-
-<a name="roadmap"></a>
 ## Roadmap
 
-| version | theme | items |
-|---|---|---|
-| **v0.1 (now)** | First Light | core ISA, linear keys, atomic rites, Witness, A64/A32 emission |
-| v0.2 | Borrowing | scoped `lend`/borrows, interprocedural key proof, real key returns in any slot |
-| v0.2 | Ergonomics | constants, macros, `.include`, data sections, better A32 immediates |
-| v0.3 | Machines | hardware lowering for `revert` (journal + undo pass), interrupt hooks, MMIO keys |
-| v0.4 | Speed | bytecode cache, threaded VM, optional A64 JIT |
-| someday | Self-hosting | the compiler written in Holy Arm |
+floats/SIMD . atomics . macros . multiple files & a linker .
+interprocedural key proof . hardware lowering for transactional
+rollback . a JIT . self-hosting
+
+## License
+
+[GPL-3.0-or-later](LICENSE) -- (c) Genom-C
 
 ---
 
-<a name="license"></a>
-## License
-
-Holy Arm is **free software**: [GPLv3](LICENSE) -- the GNU General
-Public License v3 or later. Share it, study it, fork it; improvements
-belong to everyone.
-
 <div align="center">
-<sub>Built for the machines in your pocket. May your rites always commit.</sub>
+<sub>Holy Arm v0.2 "Vesper" -- assembly, but blessed.</sub>
 </div>

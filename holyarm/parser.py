@@ -3,16 +3,17 @@
 Groups the token stream into rite statements and validates each line
 against the ISA table.  Produces a Program:
 
-    Program(mode, rites[ordered], strings, src_lines)
+    Program(mode, rites[ordered], relics[ordered], strings, src_lines)
 
 Operands are normalised tuples:
-    ('reg', n) ('imm', v) ('perm', p) ('fmt', f) ('str', i)
+    ('reg', n) ('imm', v) ('perm', p) ('fmt', f) ('str', i) ('name', s)
     ('label', name) ('rite', name) ('mem', key_reg, ('imm', v)|('reg', n))
 """
 
 from __future__ import annotations
 
 from . import isa
+from . import loader
 from .errors import (
     HolyError,
     bad_operands,
@@ -51,12 +52,15 @@ class Rite:
 
 
 class Program:
-    __slots__ = ("mode", "rites", "order", "strings", "src_lines", "src")
+    __slots__ = ("mode", "rites", "order", "relics", "relic_order",
+                 "strings", "src_lines", "src")
 
     def __init__(self, src):
         self.mode = ".64"
         self.rites = {}
         self.order = []
+        self.relics = {}              # name -> ("word"|"byte", init)
+        self.relic_order = []
         self.strings = []
         self.src_lines = src.splitlines()
         self.src = src
@@ -107,6 +111,7 @@ def _check_reserved(reg, line, col):
 
 
 def parse(src: str) -> Program:
+    src = loader.preprocess(src)
     toks = tokenize(src)
     prog = Program(src)
 
@@ -164,10 +169,39 @@ def parse(src: str) -> Program:
             rname = toks_l[1][1]
             if rname in prog.rites:
                 raise syntax_error(f"duplicate rite `{rname}`", line, toks_l[1][3])
+            if rname.startswith("relic_"):
+                raise syntax_error(
+                    f"rite names may not start with `relic_`", line, toks_l[1][3],
+                    hint="that prefix is reserved for relic symbols in hardware builds")
             current_rite = Rite(rname, line)
             prog.rites[rname] = current_rite
             prog.order.append(rname)
             pending_label = None
+            continue
+
+        # relic declaration -- a top-level declaration line, legal before,
+        # between and after rites (stdlib modules append their relics late):
+        #   relic <name>: word #<init>   |   relic <name>: byte #<init>
+        if head_val == "relic":
+            if (len(toks_l) != 5 or toks_l[1][0] != "ident"
+                    or toks_l[2][0] != "colon"
+                    or toks_l[3][0] != "ident"
+                    or toks_l[4][0] != "imm"):
+                raise syntax_error(
+                    "relic declaration is `relic <name>: word|byte #<init>`", line, col)
+            nname = toks_l[1][1]
+            kind = toks_l[3][1]
+            if kind not in isa.RELIC_KINDS:
+                raise syntax_error(
+                    f"relic kind must be word or byte (got `{kind}`)",
+                    line, toks_l[3][3])
+            if nname in prog.relics:
+                raise syntax_error(f"duplicate relic `{nname}`", line, toks_l[1][3])
+            if len(prog.relics) >= isa.MAX_RELICS:
+                raise syntax_error(
+                    f"too many relics (max {isa.MAX_RELICS})", line, col)
+            prog.relics[nname] = (kind, toks_l[4][1])
+            prog.relic_order.append(nname)
             continue
 
         # plain label:  <name>:
@@ -213,7 +247,8 @@ def parse(src: str) -> Program:
                 ok = True
                 for want, got in zip(sig, kinds):
                     mapped = {"r": "reg", "i": "imm", "ri": None, "m": "mem",
-                              "L": "label", "R": "rite", "p": "perm", "f": "fmt", "s": "str"}
+                              "L": "label", "R": "rite", "p": "perm", "f": "fmt",
+                              "s": "str", "N": "name"}
                     if mapped.get(want, want) is None:
                         continue
                     if want == "ri":
@@ -237,6 +272,13 @@ def parse(src: str) -> Program:
                 if op.args[0][1] not in prog.rites:
                     raise unknown_symbol(
                         f"rite `{op.args[0][1]}` is not defined", op.line, op.col)
+            for ai, kind in enumerate(kinds):
+                if kind == "name" and op.args[ai][1] not in prog.relics:
+                    raise unknown_symbol(
+                        f"relic `{op.args[ai][1]}` is not declared",
+                        op.line, op.col,
+                        hint="declare it at top level: `relic {0}: word #0`"
+                             .format(op.args[ai][1]))
 
     return prog
 
@@ -334,6 +376,10 @@ def _parse_statement(prog, rite, toks, mnem, line, col):
             if v0 not in prog.strings:
                 prog.strings.append(v0)
             args.append(("str", prog.strings.index(v0)))
+        elif sig_kind == "N":
+            if k0 != "ident":
+                raise bad_operands("expected a relic name", l0, c0)
+            args.append(("name", v0))
 
     # per-op immediate sanity
     if mnem in ("lsl", "lsr", "asr") and args[2][0] == "imm":
@@ -345,6 +391,13 @@ def _parse_statement(prog, rite, toks, mnem, line, col):
         size = args[1][1]
         if not (1 <= size <= (1 << 24)):
             raise bad_operands("alloc size must be 1..16777216 bytes", line, col)
+    if mnem == "carve":
+        regs_c = {args[0][1], args[1][1], args[2][1]}
+        if len(regs_c) != 3:
+            raise bad_operands(
+                "carve needs three DISTINCT registers (source, low, high)",
+                line, col,
+                hint="the source dies; the two halves must land elsewhere")
     if args and args[0][0] == "imm":
         raise bad_operands("destination operand cannot be an immediate", line, col)
 

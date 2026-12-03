@@ -116,6 +116,7 @@ def bad_operands(msg: str, line: int, col: int | None = None, hint: str | None =
     return HolyError("HA-E0003", "invalid operands", msg, line, col, hint)
 
 
-def unknown_symbol(msg: str, line: int, col: int | None = None) -> HolyError:
+def unknown_symbol(msg: str, line: int, col: int | None = None,
+                   hint: str | None = None) -> HolyError:
     return HolyError("HA-E0004", "unknown symbol", msg, line, col,
-                     hint="labels are rite-local; `bl` targets rites defined in this file")
+                     hint=hint or "labels are rite-local; `bl` targets rites defined in this file")

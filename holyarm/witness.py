@@ -1,12 +1,16 @@
 """The Witness -- Holy Arm's built-in static proof engine.
 
 Before any program runs, the Witness proves -- or refuses -- the program
-against four laws:
+against six laws:
 
-  L1  KEY DISCIPLINE    keys never copy, never alias, never leak
+  L1  KEY DISCIPLINE     keys never copy, never alias, never leak
   L2  BOUNDED MEMORY     every static access is provably inside its key
   L3  TOTAL INIT         no register is read before it is written
   L4  KEY PURITY         keys are never used as integers
+  L5  LEND DISCIPLINE    a borrow is taken back before the owner moves,
+                          frees, seals, retires or crosses a boundary
+  L6  CLEAN EXITS        ret/halt leak nothing; panic/revert need no
+                          cleanup at all -- rollback IS the cleanup
 
 It is a flow-sensitive abstract interpreter over each rite's CFG with
 loop fixpoint iteration.  Phase 1 runs silently to a fixpoint; phase 2
@@ -25,20 +29,28 @@ from .errors import HolyError
 #   ("int",)            plain integer
 #   ("top",)            argument slot: int or key, decided at run-time
 #   ("key", kid, perm)  live key
+#   ("frozen", kid)     owner register: the key exists but is lent out
+#   ("borrow", kid, perm) a borrow of a live key (non-owning)
 #   ("moved", kid)      key moved away -- reading it is a bug
-#   ("freed", kid)      key consumed  -- reading it is a bug
+#   ("freed", kid)      key consumed / borrow taken -- reading it is a bug
 #   ("ambig_key",)      join of disagreeing key paths
 #   ("maybe",)          maybe-uninitialized
 
 UN = None
 INT = ("int",)
 COND_BRANCHES = ("b", "b.eq", "b.ne", "b.lt", "b.le", "b.gt", "b.ge",
-                 "cbz", "cbnz")
-TERMINALS = ("ret", "halt", "revert")
+                 "b.hs", "b.lo", "b.hi", "b.ls", "cbz", "cbnz")
+TERMINALS = ("ret", "halt", "revert", "panic")
+ARITH_3OP = ("add", "sub", "mul", "div", "mod", "and", "orr", "eor",
+             "lsl", "lsr", "asr")
+ARITH_2OP = ("not", "neg")
+LIVE_KEY_STATES = ("key", "ambig_key", "frozen", "borrow")
+DEAD_KEY_STATES = ("moved", "freed")
 
 
 def _keyish(s):
-    return s is not None and s[0] in ("key", "moved", "freed", "ambig_key")
+    return s is not None and s[0] in ("key", "moved", "freed", "ambig_key",
+                                      "frozen", "borrow")
 
 
 def _join(a, b):
@@ -46,8 +58,8 @@ def _join(a, b):
         return a
     ka, kb = _keyish(a), _keyish(b)
     if ka or kb:
-        a_live = ka and a[0] in ("key", "ambig_key")
-        b_live = kb and b[0] in ("key", "ambig_key")
+        a_live = ka and a[0] in LIVE_KEY_STATES
+        b_live = kb and b[0] in LIVE_KEY_STATES
         if a_live or b_live:
             return ("ambig_key",)      # a live key may survive on one path
         if ka and kb:
@@ -80,8 +92,8 @@ class KeyEvent:
         self.detail = detail
 
     def label(self):
-        if isinstance(self.kid, tuple) and self.kid and self.kid[0] == "a":
-            return f"key#{self.kid[2]}"
+        if isinstance(self.kid, tuple) and self.kid and self.kid[0] in ("a", "c"):
+            return f"key#{self.kid[2]}{'lo' if self.kid[0] == 'c' and self.kid[3] == 'lo' else ''}"
         return "key#arg"
 
 
@@ -93,6 +105,7 @@ class WitnessReport:
         self.loads_proven = 0
         self.stores_proven = 0
         self.keys_tracked = 0
+        self.lends_tracked = 0
         self.ops_analyzed = 0
         self.rites_analyzed = 0
 
@@ -109,7 +122,8 @@ class WitnessReport:
             + color.gray(
                 f" -- {self.ops_analyzed} ops in {self.rites_analyzed} rite(s), "
                 f"{self.loads_proven} load(s) and {self.stores_proven} store(s) proven, "
-                f"{self.keys_tracked} key(s) tracked{w}"
+                f"{self.keys_tracked} key(s) tracked, "
+                f"{self.lends_tracked} lend(s) checked{w}"
             )
         )
 
@@ -119,6 +133,7 @@ class Witness:
         self.prog = program
         self.report = WitnessReport()
         self.width = isa.width_bytes(program.mode)
+        self.sizes = {}            # carve kid -> static size (may be None)
 
     # ------------------------------------------------------------------
     def analyze(self) -> WitnessReport:
@@ -128,6 +143,8 @@ class Witness:
 
     # ------------------------------------------------------------------
     def _key_size(self, rite, kid):
+        if isinstance(kid, tuple) and kid and kid[0] == "c":
+            return self.sizes.get(kid)
         if isinstance(kid, tuple) and kid and kid[0] == "a" and kid[1] == rite.name:
             if 0 <= kid[2] < len(rite.ops) and rite.ops[kid[2]].name == "alloc":
                 return rite.ops[kid[2]].args[1][1]
@@ -275,6 +292,16 @@ class Witness:
                             rep.events.append(KeyEvent(rite.name, k[1], "moved", op.line))
                         regs[src[1]] = ("moved", k[1])
                         new = ("key", k[1], k[2])
+                    elif k is not None and k[0] == "borrow":
+                        regs[src[1]] = ("freed", k[1])
+                        new = ("borrow", k[1], k[2])
+                    elif k is not None and k[0] == "frozen":
+                        self._err("HA-E1010", "illegal move of a lent key",
+                                  f"x{src[1]} is frozen (a borrow is outstanding); "
+                                  f"take the borrow back before moving the key",
+                                  op.line, op.col, report,
+                                  hint="`take xb, xk` restores the owner")
+                        new = k
                     else:
                         new = k
                 self._drop_check(regs[dst], op, report)
@@ -282,8 +309,7 @@ class Witness:
                 i += 1
                 continue
 
-            if nm in ("add", "sub", "mul", "and", "orr", "eor",
-                      "lsl", "lsr", "asr", "cmp"):
+            if nm in ARITH_3OP or nm == "cmp":
                 self._readable(regs, a[1], op, report, arith=True)
                 if len(a) > 2:
                     self._readable(regs, a[2], op, report, arith=True)
@@ -293,34 +319,72 @@ class Witness:
                 i += 1
                 continue
 
+            if nm in ARITH_2OP:
+                self._readable(regs, a[1], op, report, arith=True)
+                self._drop_check(regs[a[0][1]], op, report)
+                regs[a[0][1]] = INT
+                i += 1
+                continue
+
             if nm == "b":
                 break
 
-            if nm in ("b.eq", "b.ne", "b.lt", "b.le", "b.gt", "b.ge"):
+            if nm in COND_BRANCHES and nm.startswith("b."):
                 break
 
             if nm in ("cbz", "cbnz"):
                 self._readable(regs, a[0], op, report, arith=True)
                 break
 
-            if nm == "bl":
-                # argument keys are handed to the callee and must come back
-                # in the same argument slots (calling convention)
-                for r in isa.CALLER_SAVED:
+            if nm in ("bl", "tail"):
+                if nm == "tail":
+                    # the frame dissolves: NOTHING key-ish may survive in
+                    # x4-x11, and lends must not cross a tail-call
+                    for r in range(4, 12):
+                        k = regs[r]
+                        if k is not None and k[0] in ("key", "ambig_key"):
+                            self._err("HA-E1003", "key dropped",
+                                      f"x{r} holds {KeyEvent('', k[1], '', 0).label()} "
+                                      f"but `tail` dissolves the frame; "
+                                      f"only x0-x3 survive",
+                                      op.line, op.col, report,
+                                      hint="pass keys through x0-x3")
+                        elif k is not None and k[0] in ("frozen", "borrow"):
+                            self._err("HA-E1010", "lend crossed a tail-call",
+                                      f"a lend/borrow in x{r} would be lost: "
+                                      f"`tail` dissolves the frame",
+                                      op.line, op.col, report,
+                                      hint="take borrows back before tail-calling")
+                        elif k is not None and k[0] != "maybe":
+                            regs[r] = UN
+                # argument slots are handed to the callee
+                for r in isa.ARG_REGS:
                     k = regs[r]
-                    if r in isa.ARG_REGS:
-                        if report and k is not None and k[0] == "key":
+                    if k is not None and k[0] == "key":
+                        if report:
                             rep.events.append(KeyEvent(
                                 rite.name, k[1], "passed to callee", op.line))
                         regs[r] = ("top",)
-                    else:  # x12 plain clobber
-                        if report and k is not None and k[0] == "key":
-                            self._err("HA-E1003", "key dropped",
-                                      f"x12 holds {KeyEvent('', k[1], '', 0).label()} "
-                                      f"but bl clobbers x12; the key would be lost",
-                                      op.line, op.col,
-                                      hint="keys travel only in x0-x3")
-                        regs[r] = UN
+                    elif k is not None and k[0] in ("borrow", "frozen"):
+                        self._err("HA-E1010", "lend crossed a call",
+                                  f"a borrow/lend in x{r} may not cross `{nm}`",
+                                  op.line, op.col, report,
+                                  hint="take the borrow back first")
+                    else:
+                        regs[r] = ("top",)
+                # x12 is a plain clobber
+                k = regs[12]
+                if k is not None and k[0] == "key":
+                    self._err("HA-E1003", "key dropped",
+                              f"x12 holds {KeyEvent('', k[1], '', 0).label()} "
+                              f"but `{nm}` clobbers x12; the key would be lost",
+                              op.line, op.col, report,
+                              hint="keys travel only in x0-x3")
+                elif k is not None and k[0] in ("frozen", "borrow"):
+                    self._err("HA-E1010", "lend crossed a call",
+                              f"a borrow/lend in x12 may not cross `{nm}`",
+                              op.line, op.col, report)
+                regs[12] = UN
                 i += 1
                 continue
 
@@ -337,15 +401,133 @@ class Witness:
                 i += 1
                 continue
 
+            if nm == "carve":
+                src, lo_r, hi_r = a[0][1], a[1][1], a[2][1]
+                k = regs[src]
+                if k is None or k[0] == "maybe":
+                    self._err("HA-E2003", "use of uninitialized register",
+                              f"x{src} is carved before any write", op.line, op.col, report)
+                elif k[0] in DEAD_KEY_STATES:
+                    self._dead_key(k, op, report, reg=src)
+                elif k[0] == "ambig_key":
+                    self._ambig(op, report, reg=src)
+                elif k[0] == "key":
+                    kid = k[1]
+                    size = self._key_size(rite, kid)
+                    lo_kid = ("c", rite.name, op.index, "lo")
+                    hi_kid = ("c", rite.name, op.index, "hi")
+                    if size is not None:
+                        half = size // 2
+                        self.sizes[lo_kid] = half
+                        self.sizes[hi_kid] = size - half
+                    self._drop_check(regs[lo_r], op, report)
+                    self._drop_check(regs[hi_r], op, report)
+                    regs[src] = ("moved", kid)
+                    regs[lo_r] = ("key", lo_kid, k[2])
+                    regs[hi_r] = ("key", hi_kid, k[2])
+                    if report:
+                        rep.events.append(KeyEvent(
+                            rite.name, kid, f"carved -> lo/hi", op.line))
+                        rep.keys_tracked += 2
+                else:  # top: dynamic
+                    self._drop_check(regs[lo_r], op, report)
+                    self._drop_check(regs[hi_r], op, report)
+                    regs[lo_r] = ("top",)
+                    regs[hi_r] = ("top",)
+                i += 1
+                continue
+
+            if nm == "lend":
+                src, dst = a[0][1], a[1][1]
+                k = regs[src]
+                if k is None or k[0] == "maybe":
+                    self._err("HA-E2003", "use of uninitialized register",
+                              f"x{src} is lent before any write", op.line, op.col, report)
+                elif k[0] in DEAD_KEY_STATES:
+                    self._dead_key(k, op, report, reg=src)
+                elif k[0] == "ambig_key":
+                    self._ambig(op, report, reg=src)
+                elif k[0] == "frozen":
+                    self._err("HA-E1010", "double lend",
+                              f"x{src} is already lent out", op.line, op.col, report,
+                              hint="take the borrow back before lending again")
+                elif k[0] == "borrow":
+                    self._err("HA-E1010", "lending a borrow",
+                              f"x{src} is itself a borrow; borrows cannot be re-lent",
+                              op.line, op.col, report)
+                elif k[0] == "key":
+                    self._drop_check(regs[dst], op, report)
+                    regs[src] = ("frozen", k[1])
+                    regs[dst] = ("borrow", k[1], k[2])
+                    if report:
+                        rep.events.append(KeyEvent(rite.name, k[1], "lent", op.line))
+                        rep.lends_tracked += 1
+                else:  # top
+                    self._drop_check(regs[dst], op, report)
+                    regs[src] = ("top",)
+                    regs[dst] = ("top",)
+                i += 1
+                continue
+
+            if nm == "take":
+                b_r, f_r = a[0][1], a[1][1]
+                bk = regs[b_r]
+                fk = regs[f_r]
+                if bk is None or bk[0] == "maybe":
+                    self._err("HA-E2003", "use of uninitialized register",
+                              f"x{b_r} is taken before any write", op.line, op.col, report)
+                elif bk[0] in DEAD_KEY_STATES:
+                    self._dead_key(bk, op, report, reg=b_r)
+                elif bk[0] == "ambig_key":
+                    self._ambig(op, report, reg=b_r)
+                elif bk[0] == "borrow":
+                    if fk is None or fk[0] == "maybe":
+                        self._err("HA-E2003", "use of uninitialized register",
+                                  f"x{f_r} is used as an owner before any write",
+                                  op.line, op.col, report)
+                    elif fk[0] in DEAD_KEY_STATES:
+                        self._dead_key(fk, op, report, reg=f_r)
+                    elif fk[0] == "ambig_key":
+                        self._ambig(op, report, reg=f_r)
+                    elif fk[0] != "frozen":
+                        self._err("HA-E1010", "take needs the frozen owner",
+                                  f"x{f_r} does not hold the frozen original "
+                                  f"of this borrow", op.line, op.col, report,
+                                  hint="`lend xk, xb` freezes the owner in xk")
+                    elif fk[1] != bk[1]:
+                        self._err("HA-E1010", "mismatched take",
+                                  "the borrow and the frozen original belong "
+                                  "to different keys", op.line, op.col, report)
+                    else:
+                        regs[f_r] = ("key", bk[1], bk[2])
+                        regs[b_r] = ("freed", bk[1])
+                        if report:
+                            rep.events.append(KeyEvent(
+                                rite.name, bk[1], "taken back", op.line))
+                elif bk[0] == "top":
+                    regs[f_r] = ("top",)
+                    regs[b_r] = ("top",)
+                else:  # plain int as the borrow slot
+                    self._err("HA-E1010", "take without a borrow",
+                              f"x{b_r} holds no borrow", op.line, op.col, report,
+                              hint="`take xb, xk` returns a lend to its owner")
+                i += 1
+                continue
+
             if nm == "seal":
                 k = regs[a[0][1]]
                 if k is None or k[0] == "maybe":
                     self._err("HA-E2003", "use of uninitialized register",
                               f"x{a[0][1]} is sealed before any write", op.line, op.col, report)
-                elif k[0] in ("moved", "freed"):
+                elif k[0] in DEAD_KEY_STATES:
                     self._dead_key(k, op, report, reg=a[0][1])
                 elif k[0] == "ambig_key":
                     self._ambig(op, report, reg=a[0][1])
+                elif k[0] in ("frozen", "borrow"):
+                    self._err("HA-E1010", "seal of a lend",
+                              f"x{a[0][1]} holds a lend/borrow; seal applies "
+                              f"to keys", op.line, op.col, report,
+                              hint="take the borrow back, seal, then lend again")
                 elif k[0] == "key":
                     if a[1][1] == "rw" and k[2] == "ro":
                         if report:
@@ -364,10 +546,15 @@ class Witness:
                 if k is None or k[0] == "maybe":
                     self._err("HA-E2003", "use of uninitialized register",
                               f"x{a[0][1]} is freed before any write", op.line, op.col, report)
-                elif k[0] in ("moved", "freed"):
+                elif k[0] in DEAD_KEY_STATES:
                     self._dead_key(k, op, report, reg=a[0][1])
                 elif k[0] == "ambig_key":
                     self._ambig(op, report, reg=a[0][1])
+                elif k[0] in ("frozen", "borrow"):
+                    self._err("HA-E1010", "free of a lend",
+                              f"x{a[0][1]} holds a lend/borrow; "
+                              f"{'take the borrow back first' if k[0] == 'frozen' else 'borrows are taken back, never freed'}",
+                              op.line, op.col, report)
                 elif k[0] == "key":
                     regs[a[0][1]] = ("freed", k[1])
                     if report:
@@ -386,12 +573,34 @@ class Witness:
                     self._err("HA-E2003", "use of uninitialized register",
                               f"x{base} is used as a memory key before any write",
                               op.line, op.col, report)
-                elif k[0] in ("moved", "freed"):
+                elif k[0] in DEAD_KEY_STATES:
                     self._dead_key(k, op, report, reg=base)
                 elif k[0] == "ambig_key":
                     self._ambig(op, report, reg=base)
+                elif k[0] == "frozen":
+                    self._err("HA-E1010", "access through a lent key",
+                              f"x{base} is frozen (lent out); access it "
+                              f"through the borrow instead", op.line, op.col, report,
+                              hint="use the register holding the borrow")
                 elif k[0] == "top":
                     pass  # argument key -- the VM re-checks at run-time
+                elif k[0] == "borrow":
+                    ro_store = k[2] == "ro" and nm in ("str", "strb")
+                    if ro_store and report:
+                        self._err("HA-E2002", "write to a read-only borrow",
+                                  f"the borrow in x{base} is read-only; "
+                                  f"`{nm}` is refused", op.line, op.col,
+                                  hint="lend with rw if the callee must write")
+                    elif not ro_store and report:
+                        if nm in ("ldr", "ldrb"):
+                            rep.loads_proven += 1
+                        else:
+                            rep.stores_proven += 1
+                    size = self._key_size(rite, k[1])
+                    if off[0] == "imm" and report:
+                        self._static_bound(nm, off, acc, size,
+                                           KeyEvent('', k[1], '', 0).label(),
+                                           op.line, op.col)
                 elif k[0] == "key":
                     ro_store = k[2] == "ro" and nm in ("str", "strb")
                     if ro_store and report:
@@ -409,16 +618,9 @@ class Witness:
                             op.line))
                     size = self._key_size(rite, k[1])
                     if off[0] == "imm" and report:
-                        if off[1] < 0:
-                            self._err("HA-E2001", "negative offset",
-                                      f"offset {off[1]} pokes below the key's bounds",
-                                      op.line, op.col)
-                        elif size is not None and off[1] + acc > size:
-                            self._err("HA-E2001", "static out-of-bounds access",
-                                      f"bytes {off[1]}..{off[1] + acc - 1} exceed "
-                                      f"{KeyEvent('', k[1], '', 0).label()} size {size}B",
-                                      op.line, op.col,
-                                      hint=f"alloc at least #{off[1] + acc} bytes")
+                        self._static_bound(nm, off, acc, size,
+                                           KeyEvent('', k[1], '', 0).label(),
+                                           op.line, op.col)
                 else:  # integer used as base
                     if report:
                         self._err("HA-E1006", "memory access without a key",
@@ -435,6 +637,28 @@ class Witness:
                 i += 1
                 continue
 
+            if nm == "push":
+                self._readable(regs, a[0], op, report, arith=True)
+                i += 1
+                continue
+
+            if nm in ("pop", "hear"):
+                self._drop_check(regs[a[0][1]], op, report)
+                regs[a[0][1]] = INT
+                i += 1
+                continue
+
+            if nm == "get":
+                self._drop_check(regs[a[0][1]], op, report)
+                regs[a[0][1]] = INT
+                i += 1
+                continue
+
+            if nm == "set":
+                self._readable(regs, a[0], op, report, arith=True)
+                i += 1
+                continue
+
             if nm == "emit":
                 self._readable(regs, a[0], op, report, arith=True)
                 i += 1
@@ -448,8 +672,9 @@ class Witness:
                 self._leak_check(regs, op.line, "halt", report)
                 break
 
-            if nm == "revert":
-                self._leak_check(regs, op.line, "revert", report)
+            if nm in ("revert", "panic"):
+                # L6: rollback IS the cleanup -- nothing can leak through
+                # a revert or a panic, so no leak proof is needed here.
                 break
 
             if nm == "ret":
@@ -461,6 +686,16 @@ class Witness:
         return regs, False
 
     # ------------------------------------------------------------------
+    def _static_bound(self, nm, off, acc, size, label, line, col):
+        if off[1] < 0:
+            self._err("HA-E2001", "negative offset",
+                      f"offset {off[1]} pokes below the key's bounds", line, col)
+        elif size is not None and off[1] + acc > size:
+            self._err("HA-E2001", "static out-of-bounds access",
+                      f"bytes {off[1]}..{off[1] + acc - 1} exceed "
+                      f"{label} size {size}B", line, col,
+                      hint=f"alloc at least #{off[1] + acc} bytes")
+
     def _err(self, code, title, msg, line, col, report=None, hint=None):
         if report is False:
             return
@@ -477,7 +712,7 @@ class Witness:
                           f"x{r} is read before any write", op.line, op.col)
                 self.report.errors[-1].hint = \
                     "write it first, e.g. `mov x" + str(r) + ", #0`"
-        elif k[0] in ("moved", "freed"):
+        elif k[0] in DEAD_KEY_STATES:
             self._dead_key(k, op, report, reg=r)
         elif k[0] == "key" and arith:
             if report:
@@ -485,17 +720,38 @@ class Witness:
                           f"x{r} holds a key; keys are capabilities, not numbers",
                           op.line, op.col,
                           hint="read/write THROUGH the key: `ldr x0, [x" + str(r) + "]`")
+        elif k[0] in ("frozen", "borrow") and arith:
+            if report:
+                self._err("HA-E1010", f"lends cannot enter `{op.name}`",
+                          f"x{r} holds {'a frozen owner' if k[0] == 'frozen' else 'a borrow'}; "
+                          f"it is a capability, not a number", op.line, op.col,
+                          hint="read/write THROUGH the key or borrow")
         elif k[0] == "ambig_key":
             self._ambig(op, report, reg=r)
 
     def _drop_check(self, old, op, report):
-        if old is not None and old[0] == "key":
+        if old is None:
+            return
+        if old[0] == "key":
             if report:
                 self._err("HA-E1003", "key overwritten without free",
                           f"{KeyEvent('', old[1], '', 0).label()} is discarded by "
                           f"`{op.name}` without `free`", op.line, op.col,
                           hint="`free` it first, or move it to another register")
-        elif old is not None and old[0] == "ambig_key":
+        elif old[0] == "borrow":
+            if report:
+                self._err("HA-E1010", "borrow discarded without take",
+                          f"`{op.name}` would drop the borrow in "
+                          f"x{op.args[0][1] if op.args else 0}",
+                          op.line, op.col,
+                          hint="`take xb, xk` returns the lend to its owner")
+        elif old[0] == "frozen":
+            if report:
+                self._err("HA-E1010", "lent key discarded",
+                          f"`{op.name}` would drop a frozen owner "
+                          f"(its borrow would leak)", op.line, op.col,
+                          hint="take the borrow back first")
+        elif old[0] == "ambig_key":
             if report:
                 self._err("HA-E1005", "ambiguous key state",
                           "x" + str(op.args[0][1]) + " may hold a live key here",
@@ -504,8 +760,8 @@ class Witness:
     def _dead_key(self, k, op, report, reg=None):
         if not report:
             return
-        what = "moved away" if k[0] == "moved" else "freed"
-        self._err("HA-E1002", f"use of a {what} key",
+        what = {"moved": "moved away", "freed": "freed or taken"}[k[0]]
+        self._err("HA-E1002", f"use of a {what} value",
                   f"this key was already {what}; dead keys cannot be used",
                   op.line, op.col,
                   hint="every key lives exactly once -- allocate a fresh one")
@@ -521,19 +777,28 @@ class Witness:
         if not report:
             return
         for r, k in enumerate(regs):
-            is_key = k is not None and k[0] == "key"
-            is_ambig = k is not None and k[0] == "ambig_key"
-            if not (is_key or is_ambig):
+            if k is None:
                 continue
-            if where in ("ret", "rite end") and r in isa.ARG_REGS and is_key:
-                continue  # argument keys may be returned in their slots
-            if is_key:
+            state = k[0]
+            if state == "key":
+                if where in ("ret", "rite end") and r in isa.ARG_REGS:
+                    continue  # argument keys may be returned in their slots
                 self._err("HA-E1004", "leaked key",
                           f"{KeyEvent('', k[1], '', 0).label()} is still alive at {where} "
                           f"(x{r})", line, None,
                           hint="add `free x" + str(r) + "` first")
-            else:
+            elif state == "ambig_key":
                 self._err("HA-E1004", "possibly leaked key",
                           f"a key in x{r} is alive on at least one path reaching {where}",
                           line, None,
                           hint="free the key on every path before leaving the rite")
+            elif state == "frozen":
+                self._err("HA-E1010", "outstanding lend at exit",
+                          f"the key in x{r} is still lent out at {where}",
+                          line, None,
+                          hint="take the borrow back, then free the key")
+            elif state == "borrow":
+                self._err("HA-E1010", "borrow outstanding at exit",
+                          f"the borrow in x{r} was never taken back ({where})",
+                          line, None,
+                          hint="`take xb, xk` returns the lend to its owner")

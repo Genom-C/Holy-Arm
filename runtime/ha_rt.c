@@ -37,6 +37,16 @@ void ha_rt_print(const char *s) {
     fputs(s, stdout);
 }
 
+long ha_rt_hear(void) {
+    int c = getchar();
+    return (c == EOF) ? -1 : c;
+}
+
+void ha_rt_panic(const char *s) {
+    fprintf(stderr, "HA-F3015 [runtime fault]: panic\n%s\n", s);
+    exit(1);
+}
+
 void ha_rt_halt(long code) {
     exit((int) (code & 0xFF));
 }
