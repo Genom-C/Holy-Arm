@@ -1,0 +1,238 @@
+; harc/parse -- statement loop, directives, sugar-free core frontend.
+;
+; v1.0 self-hosted scope: labels, real instructions, b.cond, and the
+; fn/call/tail/ret/lea/push/pop/exit/panic/puts/sys forms, plus the
+; directives listed in harc.main. Everything lowers to real machine
+; words as it parses; forward references become fixups.
+
+.data
+p_width:     .word 0            ; 64 or 32
+p_cursec:    .word 0
+p_entry:     .quad 0
+p_toks:      .quad 0
+p_tokn:      .word 0
+p_toki:      .word 0
+p_line:      .word 0
+p_depth:     .word 0
+p_fn:        .word 0
+p_errs:      .word 0
+
+.const SEC_TEXT, 0
+.const SEC_RODATA, 1
+.const SEC_DATA, 2
+.const SEC_BSS, 3
+.const FX_BR26, 1
+.const FX_BR19, 2
+.const FX_BR14, 3
+.const FX_ADRP, 4
+.const FX_ADD12, 5
+.const FX_ABS64, 6
+.const FX_ABS32, 7
+.const FX_A32BR, 8
+.const FX_A32LO, 9
+.const FX_A32HI, 10
+.const FX_A32ADR, 11
+
+; section buffers: text/rodata/data/bss dynbufs (data section head)
+sec_text:   .quad 0
+sec_rodata: .quad 0
+sec_data:   .quad 0
+sec_bss:    .quad 0
+
+; ---- sec_get: x0 = section id -> x0 = dynbuf ptr
+fn sec_get
+    cmp  x0, #SEC_RODATA
+    b.eq sec_get_ro
+    cmp  x0, #SEC_DATA
+    b.eq sec_get_da
+    cmp  x0, #SEC_BSS
+    b.eq sec_get_bs
+    lea  x0, sec_text
+    ldw  x0, [x0]
+    ret
+sec_get_ro:
+    lea  x0, sec_rodata
+    ldw  x0, [x0]
+    ret
+sec_get_da:
+    lea  x0, sec_data
+    ldw  x0, [x0]
+    ret
+sec_get_bs:
+    lea  x0, sec_bss
+    ldw  x0, [x0]
+    ret
+endfn
+
+; ---- parse_init: create the four section buffers
+fn parse_init
+    push x4, x5, x6
+    call map_init
+    lea  x4, sec_text
+    mov  x6, #4
+parse_init_loop:
+    cmp  x6, #0
+    b.eq parse_init_done
+    mov  x0, x4
+    call buf_init
+    add  x4, x4, #8
+    sub  x6, x6, #1
+    b    parse_init_loop
+parse_init_done:
+    pop  x4, x5, x6
+    ret
+endfn
+
+; ---- fix_add: x0 = sec, x1 = off, x2 = kind, x3 = name ptr, x4 = addend
+; record: sec@0 off@8 kind@16 target@24 addend@32 (40 bytes)
+fn fix_add
+    push x4, x5, x6, x7
+    mov  x5, x0
+    mov  x6, x1
+    mov  x7, x2
+    lea  x0, p_fixups
+    ldw  x0, [x0]
+    mov  x1, #40
+    call buf_need
+    lea  x0, p_fixups
+    ldw  x0, [x0]
+    ldr  x1, [x0, #16]
+    ldr  x2, [x0, #8]
+    add  x1, x2, x1
+    str  x5, [x1]
+    str  x6, [x1, #8]
+    str  x7, [x1, #16]
+    str  x3, [x1, #24]
+    str  x4, [x1, #32]
+    ldr  x2, [x0, #16]
+    add  x2, x2, #40
+    str  x2, [x0, #16]
+    pop  x4, x5, x6, x7
+    ret
+endfn
+
+; ---- label_bind: x0 = name, x1 = sec, x2 = off
+fn label_bind
+    push x4, x5, x6
+    mov  x4, x0
+    mov  x5, x1
+    mov  x6, x2
+    ; pack: value = off + sec*0x100000000 -- keep sec separate: two maps
+    ; simpler: value = off; sec recorded in a parallel byte array by name
+    ; hash: use map value = off | (sec << 62)
+    lsl  x5, x5, #62
+    orr  x5, x5, x6
+    lea  x0, p_labels
+    ldw  x1, [x0]
+    mov  x0, x4
+    call map_put
+    pop  x4, x5, x6
+    ret
+endfn
+
+; ---- label_find: x0 = name -> x0 = off, x1 = sec (or x0 = -1)
+fn label_find
+    push x4, x5
+    lea  x1, p_labels
+    ldw  x4, [x1]
+    mov  x1, x4
+    call map_get
+    cmp  x0, #0
+    b.eq label_find_miss
+    ldr  x5, [x0, #8]
+    mov  x1, x5
+    lsr  x1, x1, #62
+    mov  x2, #1
+    lsl  x2, x2, #62
+    sub  x3, x2, #1
+    and  x5, x5, x3
+    mov  x0, x5
+    pop  x4, x5
+    ret
+label_find_miss:
+    mov  x0, #-1
+    mov  x1, #0
+    pop  x4, x5
+    ret
+endfn
+
+; ---- const_set: x0 = name, x1 = value
+fn const_set
+    push x1
+    call map_put
+    pop  x1
+    ret
+endfn
+
+; ---- const_get: x0 = name -> x0 = value or -1
+fn const_get
+    push x4, x5
+    mov  x4, x0
+    call map_get
+    cmp  x0, #0
+    b.eq const_get_miss
+    ldr  x0, [x0, #8]
+    pop  x4, x5
+    ret
+const_get_miss:
+    mov  x0, #-1
+    pop  x4, x5
+    ret
+endfn
+
+; ---- cur_sec_id: -> x0 = current section id
+fn cur_sec_id
+    lea  x0, p_cursec
+    ldr  x0, [x0]
+    ret
+endfn
+
+; ---- sec_off: x0 = sec -> x0 = current offset
+fn sec_off
+    push x4
+    call sec_get
+    ldr  x0, [x0, #16]
+    pop  x4
+    ret
+endfn
+
+; ---- emit_byte: x0 = byte (into current section)
+fn emit_byte
+    push x4, x5
+    mov  x4, x0
+    lea  x0, p_cursec
+    ldr  x0, [x0]
+    call sec_get
+    mov  x1, x4
+    call buf_byte
+    pop  x4, x5
+    ret
+endfn
+
+; ---- emit_word32: x0 = value
+fn emit_word32
+    push x4, x5
+    mov  x4, x0
+    lea  x0, p_cursec
+    ldr  x0, [x0]
+    call sec_get
+    mov  x1, x4
+    call buf_word
+    pop  x4, x5
+    ret
+endfn
+
+; ---- emit_bytes: x0 = ptr, x1 = len (current section)
+fn emit_bytes
+    push x4, x5, x6
+    mov  x4, x0
+    mov  x5, x1
+    lea  x0, p_cursec
+    ldr  x0, [x0]
+    call sec_get
+    mov  x1, x4
+    mov  x2, x5
+    call buf_bytes
+    pop  x4, x5, x6
+    ret
+endfn

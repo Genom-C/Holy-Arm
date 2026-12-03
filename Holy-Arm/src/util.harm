@@ -1,0 +1,608 @@
+; util.harm -- core runtime support for the Holy Arm toolchain.
+;
+; Memory comes from raw mmap in 1 MiB arena chunks with a bump
+; allocator. Dynamic byte buffers grow by doubling. The symbol table is
+; an open-addressing FNV-1a hash map. Pointer-sized globals live in
+; .data as 8-byte slots reached through the ldw/stw macros, which keep
+; the whole toolchain width-portable (64-bit loads on AArch64, 32-bit
+; on ARMv7).
+;
+; Register discipline (both machines):
+;   x0-x3    arguments and results, caller-saved
+;   x4-x11   callee-saved (a function pushes what it touches)
+;   x12-x15  scratch, caller-saved
+
+; ---------------- width-portable pointer load/store ----------------
+.macro ldw, rd, mem
+.if64
+    ldr  rd, mem
+.else
+    ldr  rd, mem
+.endc
+.endm
+
+.macro stw, rs, mem
+.if64
+    str  rs, mem
+.else
+    str  rs, mem
+.endc
+.endm
+
+.const ARENA_CHUNK, 1048576
+.const MAP_SLOTS, 16384
+
+.data
+arena_cur: .quad 0
+arena_end: .quad 0
+map_tab:   .quad 0
+diag_file: .quad 0            ; current source path
+diag_line: .word 0
+err_count: .word 0
+
+; ---- arena_init
+fn arena_init
+    push x30
+    mov  x0, #ARENA_CHUNK
+    call sys_mmap
+    cmp  x0, #0
+    b.eq arena_init_fail
+    lea  x1, arena_cur
+    stw  x0, [x1]
+    add  x2, x0, #ARENA_CHUNK
+    lea  x1, arena_end
+    stw  x2, [x1]
+    pop  x30
+    ret
+arena_init_fail:
+    panic "arena: out of memory"
+endfn
+
+; ---- arena_alloc: x0 = size -> x0 = ptr (16-aligned)
+fn arena_alloc
+    push x30, x4, x5
+    cmp  x0, #0
+    b.ne arena_alloc_nz
+    mov  x0, #1
+arena_alloc_nz:
+    add  x0, x0, #15
+    mov  x1, #-16
+    and  x0, x0, x1
+    lea  x4, arena_cur
+    ldw  x5, [x4]
+    lea  x1, arena_end
+    ldw  x2, [x1]
+    add  x3, x5, x0
+    cmp  x3, x2
+    b.gt arena_alloc_grow
+    stw  x3, [x4]
+    mov  x0, x5
+    pop  x30, x4, x5
+    ret
+arena_alloc_grow:
+    mov  x1, #ARENA_CHUNK
+    cmp  x0, x1
+    b.le arena_alloc_std
+    call sys_mmap
+    b    arena_alloc_have
+arena_alloc_std:
+    mov  x0, #ARENA_CHUNK
+    call sys_mmap
+arena_alloc_have:
+    cmp  x0, #0
+    b.eq arena_alloc_fail
+    add  x3, x0, #ARENA_CHUNK
+    lea  x1, arena_end
+    stw  x3, [x1]
+    stw  x3, [x4]
+    mov  x0, x5
+    pop  x30, x4, x5
+    ret
+arena_alloc_fail:
+    panic "arena: mmap failed"
+endfn
+
+; ---- buf layout: cap@0 ptr@8 len@16
+fn buf_init
+    push x30, x4
+    mov  x4, x0
+    mov  x0, #64
+    call arena_alloc
+    str  x0, [x4, #8]
+    mov  x1, #64
+    str  x1, [x4]
+    mov  x1, #0
+    str  x1, [x4, #16]
+    pop  x30, x4
+    ret
+endfn
+
+; ---- buf_need: x0 = buf, x1 = extra (internal)
+fn buf_need
+    push x4, x5, x6, x7, x8, x30
+    mov  x4, x0
+    mov  x5, x1
+    ldr  x1, [x4, #16]
+    add  x1, x1, x5
+    ldr  x12, [x4]
+    cmp  x1, x12
+    b.lt buf_need_ok
+buf_need_loop:
+    cmp  x12, #0
+    b.ne buf_need_have
+    mov  x12, #64
+buf_need_have:
+    lsl  x12, x12, #1
+    cmp  x12, x1
+    b.lt buf_need_loop
+    mov  x0, x12
+    call arena_alloc
+    ; copy old contents
+    ldr  x6, [x4, #8]
+    ldr  x7, [x4, #16]
+    mov  x8, x0
+    mov  x3, x7
+buf_need_copy:
+    cmp  x3, #0
+    b.eq buf_need_copied
+    ldrb w2, [x6]
+    strb w2, [x8]
+    add  x6, x6, #1
+    add  x8, x8, #1
+    sub  x3, x3, #1
+    b    buf_need_copy
+buf_need_copied:
+    str  x12, [x4]
+    str  x0, [x4, #8]
+buf_need_ok:
+    pop  x4, x5, x6, x7, x8, x30
+    ret
+endfn
+
+; ---- buf_byte: x0 = buf, x1 = byte
+fn buf_byte
+    push x30, x4, x5
+    mov  x4, x0
+    mov  x5, x1
+    mov  x1, #1
+    call buf_need
+    ldr  x2, [x4, #16]
+    ldr  x3, [x4, #8]
+    add  x3, x3, x2
+    strb w5, [x3]
+    add  x2, x2, #1
+    str  x2, [x4, #16]
+    pop  x30, x4, x5
+    ret
+endfn
+
+; ---- buf_word: x0 = buf, x1 = 32-bit value
+fn buf_word
+    push x30, x4, x5
+    mov  x4, x0
+    mov  x5, x1
+    mov  x1, #4
+    call buf_need
+    ldr  x2, [x4, #16]
+    ldr  x3, [x4, #8]
+    add  x3, x3, x2
+    str  w5, [x3]
+    add  x2, x2, #4
+    str  x2, [x4, #16]
+    pop  x30, x4, x5
+    ret
+endfn
+
+; ---- buf_bytes: x0 = buf, x1 = src, x2 = len
+fn buf_bytes
+    push x30, x4, x5, x6, x7
+    mov  x4, x0
+    mov  x5, x1
+    mov  x6, x2
+    push x2
+    mov  x1, x2
+    mov  x2, #0
+    call buf_need
+    pop  x2
+    ldr  x1, [x4, #16]
+    ldr  x3, [x4, #8]
+    add  x1, x1, x2
+    str  x1, [x4, #16]
+    ldr  x1, [x4, #8]
+    add  x3, x1, x2
+buf_bytes_loop:
+    cmp  x6, #0
+    b.eq buf_bytes_done
+    ldrb w2, [x5]
+    strb w2, [x3]
+    add  x5, x5, #1
+    add  x3, x3, #1
+    sub  x6, x6, #1
+    b    buf_bytes_loop
+buf_bytes_done:
+    pop  x30, x4, x5, x6, x7
+    ret
+endfn
+
+; ---- str_len: x0 = s -> x0 = len
+fn str_len
+    mov  x1, #0
+str_len_loop:
+    ldrb w2, [x0, x1]
+    cmp  w2, #0
+    b.eq str_len_done
+    add  x1, x1, #1
+    b    str_len_loop
+str_len_done:
+    mov  x0, x1
+    ret
+endfn
+
+; ---- str_eq: x0 = a, x1 = b -> x0 = 1 equal / 0
+fn str_eq
+    mov  x2, #0
+str_eq_loop:
+    ldrb w3, [x0, x2]
+    ldrb w4, [x1, x2]
+    cmp  w3, w4
+    b.ne str_eq_no
+    cmp  w3, #0
+    b.eq str_eq_yes
+    add  x2, x2, #1
+    b    str_eq_loop
+str_eq_yes:
+    mov  x0, #1
+    ret
+str_eq_no:
+    mov  x0, #0
+    ret
+endfn
+
+; ---- str_ncpy: x0 = dst, x1 = src, x2 = max (NUL-terminates)
+fn str_ncpy
+    cmp  x2, #1
+    b.lt str_ncpy_end
+    sub  x2, x2, #1
+    mov  x3, #0
+str_ncpy_loop:
+    cmp  x3, x2
+    b.ge str_ncpy_term
+    ldrb w4, [x1, x3]
+    cmp  w4, #0
+    b.eq str_ncpy_term
+    strb w4, [x0, x3]
+    add  x3, x3, #1
+    b    str_ncpy_loop
+str_ncpy_term:
+    mov  x4, #0
+    strb w4, [x0, x3]
+str_ncpy_end:
+    ret
+endfn
+
+; ---- u32_dec: x0 = value, x1 = dst (needs 16 bytes) -> x0 = length
+fn u32_dec
+    push x4, x5, x6
+    mov  x4, x1
+    mov  x5, #0               ; count
+    mov  x6, #10
+u32_dec_split:
+    udiv x2, x0, x6
+    mul  x3, x2, x6
+    sub  x3, x0, x3           ; digit
+    add  x3, x3, #48
+    add  x5, x5, #1
+    ; store at temp area dst[16 - count]
+    mov  x7, #16
+    sub  x7, x7, x5
+    strb w3, [x4, x7]
+    cmp  x2, #0
+    b.eq u32_dec_rev
+    mov  x0, x2
+    b    u32_dec_split
+u32_dec_rev:
+    mov  x2, #0
+u32_dec_copy:
+    cmp  x2, x5
+    b.ge u32_dec_done
+    mov  x7, #16
+    sub  x7, x7, x5
+    add  x7, x7, x2
+    ldrb w3, [x4, x7]
+    strb w3, [x4, x2]
+    add  x2, x2, #1
+    b    u32_dec_copy
+u32_dec_done:
+    mov  x3, #0
+    strb w3, [x4, x2]
+    mov  x0, x2
+    pop  x4, x5, x6
+    ret
+endfn
+
+; ---- u32_hex: x0 = value, x1 = dst (9 bytes) -> x0 = 8
+fn u32_hex
+    mov  x2, #7
+u32_hex_loop:
+    and  x3, x0, #15
+    cmp  x3, #10
+    b.lt u32_hex_digit
+    add  x3, x3, #87
+    b    u32_hex_put
+u32_hex_digit:
+    add  x3, x3, #48
+u32_hex_put:
+    strb w3, [x1, x2]
+    lsr  x0, x0, #4
+    sub  x2, x2, #1
+    cmp  x2, #0
+    b.ge u32_hex_loop
+    mov  x3, #0
+    strb w3, [x1, #8]
+    mov  x0, #8
+    ret
+endfn
+
+; ---- dec_u32: x0 = str, x1 = len -> x0 = value or -1
+fn dec_u32
+    mov  x2, #0
+    mov  x3, #0
+    cmp  x1, #0
+    b.eq dec_u32_bad
+dec_u32_loop:
+    cmp  x3, x1
+    b.ge dec_u32_done
+    ldrb w4, [x0, x3]
+    sub  w4, w4, #48
+    cmp  w4, #9
+    b.gt dec_u32_bad
+    cmp  w4, #0
+    b.lt dec_u32_bad
+    mov  x5, #10
+    mul  x2, x2, x5
+    add  x2, x2, x4
+    add  x3, x3, #1
+    b    dec_u32_loop
+dec_u32_done:
+    mov  x0, x2
+    ret
+dec_u32_bad:
+    mov  x0, #-1
+    ret
+endfn
+
+; ---- hex_u32: x0 = str, x1 = len -> x0 = value or -1
+fn hex_u32
+    mov  x2, #0
+    mov  x3, #0
+    cmp  x1, #2
+    b.lt hex_u32_go
+    ldrb w4, [x0]
+    cmp  w4, #48
+    b.ne hex_u32_go
+    ldrb w4, [x0, #1]
+    cmp  w4, #120
+    b.eq hex_u32_hex
+    b    hex_u32_go
+hex_u32_hex:
+    mov  x3, #2
+hex_u32_go:
+    cmp  x3, x1
+    b.ge hex_u32_done
+    ldrb w4, [x0, x3]
+    cmp  w4, #48
+    b.lt hex_u32_bad
+    cmp  w4, #57
+    b.le hex_u32_dec
+    cmp  w4, #97
+    b.lt hex_u32_up
+    cmp  w4, #102
+    b.gt hex_u32_bad
+    sub  w4, w4, #87
+    b    hex_u32_add
+hex_u32_up:
+    cmp  w4, #65
+    b.lt hex_u32_bad
+    cmp  w4, #70
+    b.gt hex_u32_bad
+    sub  w4, w4, #55
+    b    hex_u32_add
+hex_u32_dec:
+    sub  w4, w4, #48
+hex_u32_add:
+    mov  x5, #16
+    mul  x2, x2, x5
+    add  x2, x2, x4
+    add  x3, x3, #1
+    b    hex_u32_go
+hex_u32_done:
+    mov  x0, x2
+    ret
+hex_u32_bad:
+    mov  x0, #-1
+    ret
+endfn
+
+; ---- fnv1a: x0 = NUL-terminated str -> x0 = 32-bit hash
+fn fnv1a
+    mov  x1, #2166136261
+    mov  x2, #0
+fnv1a_loop:
+    ldrb w3, [x0, x2]
+    cmp  w3, #0
+    b.eq fnv1a_done
+    eor  x1, x1, x3
+    mov  x4, #16777619
+    mul  x1, x1, x4
+    add  x2, x2, #1
+    b    fnv1a_loop
+fnv1a_done:
+    mov  x0, x1
+    ret
+endfn
+
+; ---- map_init: allocate and zero the symbol table
+fn map_init
+    push x30
+    mov  x0, #MAP_SLOTS
+    lsl  x0, x0, #4           ; 16 bytes per slot
+    call arena_alloc
+    lea  x1, map_tab
+    stw  x0, [x1]
+    mov  x2, #0
+    mov  x3, x0
+map_init_zero:
+    cmp  x2, #MAP_SLOTS
+    b.ge map_init_done
+    mov  x4, #0
+    str  x4, [x3]
+    str  x4, [x3, #8]
+    add  x2, x2, #1
+    add  x3, x3, #16
+    b    map_init_zero
+map_init_done:
+    pop  x30
+    ret
+endfn
+
+; ---- map_get: x0 = name ptr -> x0 = slot ptr or 0
+fn map_get
+    push x30, x4, x5, x6
+    mov  x4, x0
+    call fnv1a
+    mov  x5, x0               ; hash
+    and  x5, x5, #16383
+    lea  x1, map_tab
+    ldw  x2, [x1]
+    mov  x3, #16
+    mul  x3, x3, x5
+    add  x6, x2, x3
+map_get_probe:
+    ldr  x1, [x6]
+    cmp  x1, #0
+    b.eq map_get_miss
+    mov  x0, x1
+    mov  x1, x4
+    call str_eq
+    cmp  x0, #1
+    b.eq map_get_hit
+    add  x5, x5, #1
+    and  x5, x5, #16383
+    mov  x2, #16
+    mul  x3, x2, x5
+    lea  x1, map_tab
+    ldw  x2, [x1]
+    add  x6, x2, x3
+    b    map_get_probe
+map_get_hit:
+    mov  x0, x6
+    pop  x30, x4, x5, x6
+    ret
+map_get_miss:
+    mov  x0, #0
+    pop  x30, x4, x5, x6
+    ret
+endfn
+
+; ---- map_put: x0 = name ptr, x1 = value -> x0 = slot ptr
+fn map_put
+    push x30, x4, x5, x6, x7
+    mov  x4, x0
+    mov  x5, x1
+    call fnv1a
+    mov  x6, x0
+    and  x6, x6, #16383
+    lea  x1, map_tab
+    ldw  x2, [x1]
+    mov  x3, #16
+    mul  x3, x3, x6
+    add  x7, x2, x3
+map_put_probe:
+    ldr  x1, [x7]
+    cmp  x1, #0
+    b.eq map_put_found
+    mov  x0, x1
+    mov  x1, x4
+    call str_eq
+    cmp  x0, #1
+    b.eq map_put_found
+    add  x6, x6, #1
+    and  x6, x6, #16383
+    mov  x2, #16
+    mul  x3, x2, x6
+    lea  x1, map_tab
+    ldw  x2, [x1]
+    add  x7, x2, x3
+    b    map_put_probe
+map_put_found:
+    str  x4, [x7]
+    str  x5, [x7, #8]
+    mov  x0, x7
+    pop  x30, x4, x5, x6, x7
+    ret
+endfn
+
+; ---- emit_diag: x0 = path, x1 = line, x2 = msg  -> stderr + err_count++
+fn emit_diag
+    push x30, x4, x5, x6
+    mov  x4, x0
+    mov  x5, x1
+    mov  x6, x2
+    ; buffer on the stack is avoided; use a static diag area
+    lea  x0, diag_area
+    mov  x1, x4
+    mov  x2, #700
+    call str_ncpy
+    lea  x0, diag_area
+    call str_len
+    mov  x1, x0
+    lea  x0, diag_area
+    push x1
+    mov  x2, x1
+    lea  x1, diag_area
+    mov  x0, #2
+    call sys_write
+    pop  x1
+    ; ":"
+    mov  x0, #2
+    lea  x1, diag_colon
+    mov  x2, #1
+    call sys_write
+    ; line number
+    lea  x0, diag_num
+    mov  x1, x5
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #2
+    lea  x1, diag_num
+    call sys_write
+    ; ": "
+    mov  x0, #2
+    lea  x1, diag_colsp
+    mov  x2, #2
+    call sys_write
+    mov  x0, #2
+    mov  x1, x6
+    call str_len
+    mov  x2, x0
+    mov  x0, #2
+    mov  x1, x6
+    call sys_write
+    mov  x0, #2
+    lea  x1, diag_nl
+    mov  x2, #1
+    call sys_write
+    lea  x1, err_count
+    ldr  x2, [x1]
+    add  x2, x2, #1
+    str  x2, [x1]
+    pop  x30, x4, x5, x6
+    ret
+endfn
+
+.data
+diag_area: .zero 720
+diag_colon: .asciz ":"
+diag_colsp: .asciz ": "
+diag_nl:   .asciz "\n"
+diag_num:  .zero 16
