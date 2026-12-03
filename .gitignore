@@ -1,10 +1,16 @@
-__pycache__/
-*.py[cod]
-*.egg-info/
-build/
-dist/
-.venv/
-*.s.tmp
-demo
-demo64
-demo32
+# Holy Arm v1.0 -- repository whitelist.
+# Only the project's own files are tracked. Everything else in the
+# working tree is local development material and must never be
+# committed (this also guarantees no foreign-language tooling, keys,
+# or build artifacts can ever enter the repository).
+
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/docs/
+!/src/
+!/examples/
+!/tests/
+!/bin/
+!/install.sh

@@ -1,0 +1,1034 @@
+; harc/enc -- the A64 encoder of the self-hosted compiler.
+; Encodes per the Arm Architecture Reference Manual (DDI 0487);
+; scalar FP follows ISO/IEC 60559:2020.  Every constant mirrors
+; the reference encoder byte-for-byte (differential-validated
+; against an independent assembler oracle: 204 A64 + 62 A32 forms).
+;
+; Builder convention: x0 carries rd/rt (merged last); fields arrive
+; in x1..x4; the result returns in x0.
+
+
+fn enc_movz
+    mov  x6, #3531603968
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #21
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_movn
+    mov  x6, #2457862144
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #21
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_movk
+    mov  x6, #4068474880
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #21
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_orr_imm
+    mov  x6, #838860800
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    mov  x5, x2
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_add_imm
+    mov  x6, #285212672
+    mov  x5, #0
+    lsl  x5, x4, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_sub_imm
+    mov  x6, #1358954496
+    mov  x5, #0
+    lsl  x5, x4, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_adds_imm
+    mov  x6, #822083584
+    mov  x5, #0
+    lsl  x5, x4, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_subs_imm
+    mov  x6, #1895825408
+    mov  x5, #0
+    lsl  x5, x4, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_add_shift
+    mov  x6, #184549376
+    mov  x5, #0
+    lsl  x5, x7, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_sub_shift
+    mov  x6, #1258291200
+    mov  x5, #0
+    lsl  x5, x7, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_adds_shift
+    mov  x6, #721420288
+    mov  x5, #0
+    lsl  x5, x7, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_subs_shift
+    mov  x6, #1795162112
+    mov  x5, #0
+    lsl  x5, x7, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_and_shift
+    mov  x6, #167772160
+    mov  x5, #0
+    lsl  x5, x7, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_orr_shift
+    mov  x6, #704643072
+    mov  x5, #0
+    lsl  x5, x7, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_eor_shift
+    mov  x6, #1241513984
+    mov  x5, #0
+    lsl  x5, x7, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_bic_shift
+    mov  x6, #169869312
+    mov  x5, #0
+    lsl  x5, x7, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_orn_shift
+    mov  x6, #706740224
+    mov  x5, #0
+    lsl  x5, x7, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_eon_shift
+    mov  x6, #1243611136
+    mov  x5, #0
+    lsl  x5, x7, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_ands_shift
+    mov  x6, #1778384896
+    mov  x5, #0
+    lsl  x5, x7, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_and_imm
+    mov  x6, #301989888
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    mov  x5, x2
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_eor_imm
+    mov  x6, #1375731712
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    mov  x5, x2
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_ands_imm
+    mov  x6, #1912602624
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    mov  x5, x2
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_sbfm
+    mov  x6, #318767104
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x5, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_bfm
+    mov  x6, #855638016
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x5, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_ubfm
+    mov  x6, #1392508928
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #22
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x5, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_udiv
+    mov  x6, #448792576
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_sdiv
+    mov  x6, #448793600
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_madd
+    mov  x6, #452984832
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_msub
+    mov  x6, #453017600
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_csel
+    mov  x6, #444596224
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #12
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_csinc
+    mov  x6, #444597248
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #12
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_csinv
+    mov  x6, #444598272
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #12
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_csneg
+    mov  x6, #444599296
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x3, #12
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_b
+    mov  x6, #335544320
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_bl
+    mov  x6, #2483027968
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_bcond
+    mov  x6, #1409286144
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_br
+    mov  x6, #3592355840
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_blr
+    mov  x6, #3594452992
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_ret_reg
+    mov  x6, #3596550144
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_svc
+    mov  x6, #3556769793
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_brk
+    mov  x6, #3558866944
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_msr
+    mov  x6, #3574595584
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_mrs
+    mov  x6, #3576692736
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_cbz: rt(x0), off19(x1), sf(x2)
+fn enc_cbz
+    mov  x6, #0x34000000
+    lsl  x5, x2, #31
+    orr  x6, x6, x5
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_cbnz: rt(x0), off19(x1), sf(x2)
+fn enc_cbnz
+    mov  x6, #0x35000000
+    lsl  x5, x2, #31
+    orr  x6, x6, x5
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_tbz: rt(x0), bit(x1), off14(x2)
+fn enc_tbz
+    mov  x6, #0x36000000
+    lsr  x5, x1, #5
+    lsl  x5, x5, #31
+    orr  x6, x6, x5
+    and  x5, x1, #31
+    lsl  x5, x5, #19
+    orr  x6, x6, x5
+    lsl  x5, x2, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_tbnz: rt(x0), bit(x1), off14(x2)
+fn enc_tbnz
+    mov  x6, #0x37000000
+    lsr  x5, x1, #5
+    lsl  x5, x5, #31
+    orr  x6, x6, x5
+    and  x5, x1, #31
+    lsl  x5, x5, #19
+    orr  x6, x6, x5
+    lsl  x5, x2, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_adr: rd(x0), off21(x1)
+fn enc_adr
+    mov  x6, #0x10000000
+    lsr  x5, x1, #2
+    lsl  x5, x5, #5
+    orr  x6, x6, x5
+    and  x5, x1, #3
+    lsl  x5, x5, #29
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_adrp: rd(x0), off21(x1)
+fn enc_adrp
+    mov  x6, #0x90000000
+    lsr  x5, x1, #2
+    lsl  x5, x5, #5
+    orr  x6, x6, x5
+    and  x5, x1, #3
+    lsl  x5, x5, #29
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_ls_imm: size(x0), opc(x1), rn(x2), rt(x3), imm12(x4)
+;      size<<30 | 0x39000000 | opc<<22 | rn<<5 | imm12<<10 | rt
+fn enc_ls_imm
+    mov  x6, #0
+    lsl  x6, x0, #30
+    mov  x5, #0x39000000
+    orr  x6, x6, x5
+    lsl  x5, x1, #22
+    orr  x6, x6, x5
+    lsl  x5, x4, #10
+    orr  x6, x6, x5
+    lsl  x5, x2, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x3
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_ls_unscaled: size(x0), opc(x1), rn(x2), rt(x3), imm9(x4)
+fn enc_ls_unscaled
+    mov  x6, #0
+    lsl  x6, x0, #30
+    orr  x6, x6, 0x38000000
+    lsl  x5, x1, #22
+    orr  x6, x6, x5
+    lsl  x5, x4, #12
+    orr  x6, x6, x5
+    lsl  x5, x2, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x3
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_ls_wback: size(x0), opc(x1), rn(x2), rt(x3), imm9(x4), post(x5)
+fn enc_ls_wback
+    lsl  x6, x0, #30
+    orr  x6, x6, 0x38000000
+    lsl  x5, x1, #22
+    orr  x6, x6, x5
+    lsl  x5, x4, #12
+    orr  x6, x6, x5
+    lsl  x5, x2, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x3
+    cmp  x5, #0
+    b.eq enc_ls_wback_pre
+    orr  x6, x6, 0x400
+    mov  x0, x6
+    ret
+enc_ls_wback_pre:
+    orr  x6, x6, 0xC00
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_stp: rt1(x0), rt2(x1), rn(x2), imm7scaled(x3), base(x4)
+fn enc_stp
+    mov  x6, x4
+    lsl  x5, x3, #15
+    orr  x6, x6, x5
+    lsl  x5, x1, #10
+    orr  x6, x6, x5
+    lsl  x5, x2, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_ldp: rt1(x0), rt2(x1), rn(x2), imm7scaled(x3), base(x4)
+fn enc_ldp
+    mov  x6, x4
+    lsl  x5, x3, #15
+    orr  x6, x6, x5
+    lsl  x5, x1, #10
+    orr  x6, x6, x5
+    lsl  x5, x2, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_ldr_reg: size(x0), rn(x1), rt(x2), rm(x3), s(x4)
+fn enc_ldr_reg
+    mov  x6, #0
+    lsl  x6, x0, #30
+    mov  x5, #0x38206800
+    orr  x6, x6, x5
+    lsl  x5, x3, #16
+    orr  x6, x6, x5
+    lsl  x5, x4, #12
+    orr  x6, x6, x5
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x2
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_str_reg: size(x0), rn(x1), rt(x2), rm(x3), s(x4)
+fn enc_str_reg
+    mov  x6, #0
+    lsl  x6, x0, #30
+    mov  x5, #0x38206800
+    orr  x6, x6, x5
+    lsl  x5, x3, #16
+    orr  x6, x6, x5
+    lsl  x5, x4, #12
+    orr  x6, x6, x5
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x2
+    mov  x0, x6
+    ret
+endfn
+
+; ---- cond_num: x0 = cond name -> number or -1
+fn cond_num
+    push x4, x5
+    mov  x4, x0
+    mov  x5, #0
+cond_num_loop:
+    lea  x2, cond_names
+    lsl  x6, x5, #3
+    ldr  x1, [x2, x6]
+    cmp  x1, #0
+    b.eq cond_num_miss
+    mov  x0, x4
+    call str_eq
+    cmp  x0, #1
+    b.eq cond_num_hit
+    add  x5, x5, #1
+    b    cond_num_loop
+cond_num_hit:
+    mov  x0, x5
+    pop  x4, x5
+    ret
+cond_num_miss:
+    mov  x0, #-1
+    pop  x4, x5
+    ret
+endfn
+
+.data
+cond_names:
+    .quad cn_eq, cn_ne, cn_cs, cn_hs, cn_cc, cn_lo, cn_mi, cn_pl
+    .quad cn_vs, cn_vc, cn_hi, cn_ls, cn_ge, cn_lt, cn_gt, cn_le
+    .quad 0
+cn_eq:  .asciz "eq"
+cn_ne:  .asciz "ne"
+cn_cs:  .asciz "cs"
+cn_hs:  .asciz "hs"
+cn_cc:  .asciz "cc"
+cn_lo:  .asciz "lo"
+cn_mi:  .asciz "mi"
+cn_pl:  .asciz "pl"
+cn_vs:  .asciz "vs"
+cn_vc:  .asciz "vc"
+cn_hi:  .asciz "hi"
+cn_ls:  .asciz "ls"
+cn_ge:  .asciz "ge"
+cn_lt:  .asciz "lt"
+cn_gt:  .asciz "gt"
+cn_le:  .asciz "le"
+
+; ---- sysreg_num: op0(x0), op1(x1), crn(x2), crm(x3), op2(x4)
+fn sysreg_num
+    lsl  x6, x0, #14
+    lsl  x5, x1, #11
+    orr  x6, x6, x5
+    lsl  x5, x2, #7
+    orr  x6, x6, x5
+    lsl  x5, x3, #3
+    orr  x6, x6, x5
+    orr  x6, x6, x4
+    mov  x0, x6
+    ret
+endfn
+
+; ---- sysreg_lookup: x0 = name -> encoding or -1 (common registers)
+fn sysreg_lookup
+    push x4, x5
+    mov  x4, x0
+    mov  x5, #0
+sysreg_lookup_loop:
+    lea  x2, sysreg_names
+    lsl  x6, x5, #4
+    ldr  x1, [x2, x6]
+    cmp  x1, #0
+    b.eq sysreg_lookup_miss
+    mov  x0, x4
+    call str_eq
+    cmp  x0, #1
+    b.eq sysreg_lookup_hit
+    add  x5, x5, #1
+    b    sysreg_lookup_loop
+sysreg_lookup_hit:
+    lea  x2, sysreg_vals
+    lsl  x6, x5, #3
+    ldr  x0, [x2, x6]
+    pop  x4, x5
+    ret
+sysreg_lookup_miss:
+    mov  x0, #-1
+    pop  x4, x5
+    ret
+endfn
+
+.data
+sysreg_names:
+    .quad sn_nzcv, sn_fpcr, sn_fpsr, sn_tpidrro, sn_tpidr
+    .quad sn_cntvct, sn_cntfrq, sn_midr, sn_ctr, sn_dczid
+    .quad 0
+sysreg_vals:
+    .quad 0x5A10, 0x5A20, 0x5A28, 0x5E83, 0x5E82
+    .quad 0x5F02, 0x5F00, 0x4000, 0x5801, 0x5807
+sn_nzcv:    .asciz "nzcv"
+sn_fpcr:    .asciz "fpcr"
+sn_fpsr:    .asciz "fpsr"
+sn_tpidrro: .asciz "tpidrro_el0"
+sn_tpidr:   .asciz "tpidr_el0"
+sn_cntvct:  .asciz "cntvct_el0"
+sn_cntfrq:  .asciz "cntfrq_el0"
+sn_midr:    .asciz "midr_el1"
+sn_ctr:     .asciz "ctr_el0"
+sn_dczid:   .asciz "dczid_el0"

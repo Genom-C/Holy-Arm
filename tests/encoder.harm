@@ -1,0 +1,139 @@
+; enc_test.harm -- encoder builders vs golden constants, per-test output
+.const T, 9
+
+fn _start
+    call arena_init
+    mov  x21, #0                ; fail count
+    ; t1 enc_movz(1, 16, 0, 1) = D2800201
+    mov  x0, #1
+    mov  x1, #16
+    mov  x2, #0
+    mov  x3, #1
+    call enc_movz
+    mov  x22, x0
+    mov  x0, 0xD2800201
+    cmp  x22, x0
+    b.eq enc_t2
+    mov  x0, #101
+    mov  x8, #93
+    svc  #0
+enc_t2:
+    ; t2 enc_add_imm(0, 1, 16, 0, sf1) = 91000420
+    mov  x0, #0
+    mov  x1, #1
+    mov  x2, #16
+    mov  x3, #0
+    mov  x4, #1
+    call enc_add_imm
+    mov  x22, x0
+    mov  x0, 0x91004020
+    cmp  x22, x0
+    b.eq enc_t3
+    mov  x0, #102
+    mov  x8, #93
+    svc  #0
+enc_t3:
+    ; t3 enc_bcond(0, 5) = 540000A0
+    mov  x0, #0
+    mov  x1, #5
+    call enc_bcond
+    mov  x22, x0
+    mov  x0, 0x540000A0
+    cmp  x22, x0
+    b.eq enc_t4
+    mov  x0, #103
+    mov  x8, #93
+    svc  #0
+enc_t4:
+    ; t4 enc_bl(16) = 94000010
+    mov  x0, #16
+    call enc_bl
+    mov  x22, x0
+    mov  x0, 0x94000010
+    cmp  x22, x0
+    b.eq enc_t5
+    mov  x0, #104
+    mov  x8, #93
+    svc  #0
+enc_t5:
+    ; t5 enc_ls_imm(3, 1, 1, 0, 1) = F9400420
+    mov  x0, #3
+    mov  x1, #1
+    mov  x2, #1
+    mov  x3, #0
+    mov  x4, #1
+    call enc_ls_imm
+    mov  x22, x0
+    mov  x0, 0xF9400420
+    cmp  x22, x0
+    b.eq enc_t6
+    mov  x0, #105
+    mov  x8, #93
+    svc  #0
+enc_t6:
+    ; t6 enc_add_shift(0, 1, 2, 0, 0, sf1) = 8B020020
+    mov  x0, #0
+    mov  x1, #1
+    mov  x2, #2
+    mov  x3, #0
+    mov  x4, #0
+    mov  x7, #1
+    call enc_add_shift
+    mov  x22, x0
+    mov  x0, 0x8B020020
+    cmp  x22, x0
+    b.eq enc_t7
+    mov  x0, #106
+    mov  x8, #93
+    svc  #0
+enc_t7:
+    ; t7 enc_subs_imm(31, 0, 5, 0, sf1) = F100141F
+    mov  x0, #31
+    mov  x1, #0
+    mov  x2, #5
+    mov  x3, #0
+    mov  x4, #1
+    call enc_subs_imm
+    mov  x22, x0
+    mov  x0, 0xF100141F
+    cmp  x22, x0
+    b.eq enc_t8
+    mov  x0, #107
+    mov  x8, #93
+    svc  #0
+enc_t8:
+    ; t8 enc_stp(4, 5, 31, 0x7E, A9800000) = A9BF17E4
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #31
+    mov  x3, #0x7E
+    mov  x4, 0xA9800000
+    call enc_stp
+    mov  x22, x0
+    mov  x0, 0xA9BF17E4
+    cmp  x22, x0
+    b.eq enc_done
+    mov  x0, #108
+    mov  x8, #93
+    svc  #0
+enc_done:
+    mov  x0, #1
+    lea  x1, msg
+    mov  x2, #6
+    call sys_write
+    mov  x0, x21
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #T
+    mov  x8, #93
+    svc  #0
+endfn
+
+.data
+msg:   .asciz "fails="
+fails: .asciz "#"
+numbuf: .zero 16

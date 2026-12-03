@@ -1,0 +1,37 @@
+; tlex2.harm -- full lexer smoke: tokenize sample.txt, print count, exit 9
+.const T, 9
+
+fn _start
+    call arena_init
+    call map_init
+    lea  x0, path
+    call lex_file
+    mov  x20, x0
+    ; print "tokens="
+    mov  x0, #1
+    lea  x1, pre
+    mov  x2, #8
+    call sys_write
+    ; print decimal count
+    mov  x0, x20
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    ; newline
+    mov  x0, #1
+    lea  x1, nl
+    mov  x2, #1
+    call sys_write
+    mov  x0, #T
+    mov  x8, #93
+    svc  #0
+endfn
+
+.data
+path:   .asciz "tests/sample.txt"
+pre:    .asciz "tokens: "
+numbuf: .zero 16
+nl:     .asciz "\n"

@@ -1,0 +1,5 @@
+; hello.harm -- first end-to-end smoke test
+fn _start
+    puts "hello from holy arm"
+    exit #0
+endfn

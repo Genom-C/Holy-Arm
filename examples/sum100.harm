@@ -1,0 +1,33 @@
+; sum100.harm -- sum the integers 1..100 with a loop and print the
+; result.  Build (dev pipeline):
+;   build.py examples/sum100.harm src/sys.harm src/util.harm -o sum100
+fn _start
+    mov  x20, #0             ; accumulator
+    mov  x21, #1             ; i
+sum_loop:
+    add  x20, x20, x21
+    add  x21, x21, #1
+    cmp  x21, #100
+    b.le sum_loop
+    mov  x0, #1
+    lea  x1, prefix
+    mov  x2, #5
+    call sys_write
+    mov  x0, x20
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, nl
+    mov  x2, #1
+    call sys_write
+    exit #0
+endfn
+
+.data
+prefix: .asciz "sum: "
+numbuf: .zero 16
+nl:     .asciz "\n"
