@@ -1,0 +1,677 @@
+
+; ---- logic_shift: x0 = 0 bic / 1 orn / 3 eon (shifted-register only)
+fn logic_shift
+    push x19, x20, x21, x22, x23, x30
+    mov  x23, x0
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #1
+    call rr
+    mov  x20, x0
+    mov  x0, #2
+    call rr
+    mov  x21, x0
+    mov  x0, #0
+    call sfv
+    mov  x22, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, #0
+    mov  x4, #0
+    mov  x7, x22
+    cmp  x23, #0
+    b.ne ls1
+    call enc_bic_shift
+    b    ls_out
+ls1:
+    cmp  x23, #1
+    b.ne ls3
+    call enc_orn_shift
+    b    ls_out
+ls3:
+    call enc_eon_shift
+ls_out:
+    call emit_word32
+    pop  x19, x20, x21, x22, x23, x30
+    ret
+endfn
+
+; ---- shift_core: x0 = 0 lsl / 1 lsr / 2 asr
+fn shift_core
+    push x19, x20, x21, x22, x23, x30
+    mov  x23, x0
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #1
+    call rr
+    mov  x20, x0
+    mov  x0, #0
+    call sfv
+    mov  x22, x0
+    mov  x0, #2
+    call op_get
+    ldr  w1, [x0]
+    cmp  w1, #OP_IMM
+    b.eq sc_imm
+    cmp  w1, #OP_LABEL
+    b.eq sc_imm
+    mov  x0, #2
+    call rr
+    mov  x21, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, x22
+    cmp  x23, #0
+    b.ne sc_v1
+    call enc_lslv
+    b    sc_out
+sc_v1:
+    cmp  x23, #1
+    b.ne sc_v2
+    call enc_lsrv
+    b    sc_out
+sc_v2:
+    call enc_asrv
+    b    sc_out
+sc_imm:
+    mov  x0, #2
+    call immv
+    mov  x21, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, x22
+    cmp  x23, #0
+    b.ne sc_i1
+    call enc_lsl_imm
+    b    sc_out
+sc_i1:
+    cmp  x23, #1
+    b.ne sc_i2
+    call enc_lsr_imm
+    b    sc_out
+sc_i2:
+    call enc_asr_imm
+sc_out:
+    call emit_word32
+    pop  x19, x20, x21, x22, x23, x30
+    ret
+endfn
+
+; ---- ext_core0: x0 = 0 uxtb / 1 uxth
+fn ext_core0
+    push x19, x20, x21, x30
+    mov  x21, x0
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #1
+    call rr
+    mov  x20, x0
+    mov  x0, x19
+    mov  x1, x20
+    cmp  x21, #0
+    b.ne ex0_1
+    call enc_uxtb
+    b    ex0_out
+ex0_1:
+    call enc_uxth
+ex0_out:
+    call emit_word32
+    pop  x19, x20, x21, x30
+    ret
+endfn
+
+; ---- ext_core1: x0 = 0 sxtb / 1 sxth
+fn ext_core1
+    push x19, x20, x21, x30
+    mov  x21, x0
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #1
+    call rr
+    mov  x20, x0
+    mov  x0, #0
+    call sfv
+    mov  x1, x20
+    mov  x0, x19
+    cmp  x21, #0
+    b.ne ex1_1
+    call enc_sxtb
+    b    ex1_out
+ex1_1:
+    call enc_sxth
+ex1_out:
+    call emit_word32
+    pop  x19, x20, x21, x30
+    ret
+endfn
+
+; ---- muldiv_core: x0 = 0 mul / 1 mneg
+fn muldiv_core
+    push x19, x20, x21, x22, x23, x30
+    mov  x23, x0
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #1
+    call rr
+    mov  x20, x0
+    mov  x0, #2
+    call rr
+    mov  x21, x0
+    mov  x0, #0
+    call sfv
+    mov  x22, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, x22
+    cmp  x23, #0
+    b.ne md_1
+    call enc_mul
+    b    md_out
+md_1:
+    call enc_mneg
+md_out:
+    call emit_word32
+    pop  x19, x20, x21, x22, x23, x30
+    ret
+endfn
+
+; ---- div_core: x0 = 0 udiv / 1 sdiv
+fn div_core
+    push x19, x20, x21, x22, x23, x30
+    mov  x23, x0
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #1
+    call rr
+    mov  x20, x0
+    mov  x0, #2
+    call rr
+    mov  x21, x0
+    mov  x0, #0
+    call sfv
+    mov  x22, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, x22
+    cmp  x23, #0
+    b.ne dc_1
+    call enc_udiv
+    b    dc_out
+dc_1:
+    call enc_sdiv
+dc_out:
+    call emit_word32
+    pop  x19, x20, x21, x22, x23, x30
+    ret
+endfn
+
+; ---- csel_core: x0 = 0 csel / 1 csinc / 2 csinv / 3 csneg
+fn csel_core
+    push x19, x20, x21, x22, x23, x24, x30
+    mov  x24, x0
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #1
+    call rr
+    mov  x20, x0
+    mov  x0, #2
+    call rr
+    mov  x21, x0
+    mov  x0, #3
+    call immv
+    mov  x22, x0
+    mov  x0, #0
+    call sfv
+    mov  x23, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, x22
+    mov  x4, x23
+    cmp  x24, #0
+    b.ne csl_1
+    call enc_csel
+    b    csl_out
+csl_1:
+    cmp  x24, #1
+    b.ne csl_2
+    call enc_csinc
+    b    csl_out
+csl_2:
+    cmp  x24, #2
+    b.ne csl_3
+    call enc_csinv
+    b    csl_out
+csl_3:
+    call enc_csneg
+csl_out:
+    call emit_word32
+    pop  x19, x20, x21, x22, x23, x24, x30
+    ret
+endfn
+
+; ---- cset_core: x0 = 0 cset / 1 csetm
+fn cset_core
+    push x19, x20, x21, x22, x30
+    mov  x22, x0
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #1
+    call immv
+    mov  x20, x0
+    mov  x0, #0
+    call sfv
+    mov  x21, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    cmp  x22, #0
+    b.ne cst_1
+    call enc_cset
+    b    cst_out
+cst_1:
+    call enc_csetm
+cst_out:
+    call emit_word32
+    pop  x19, x20, x21, x22, x30
+    ret
+endfn
+
+; ---- cmod_core: x0 = 0 cinc / 1 cinv / 2 cneg
+fn cmod_core
+    push x19, x20, x21, x22, x23, x30
+    mov  x23, x0
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #1
+    call rr
+    mov  x20, x0
+    mov  x0, #2
+    call immv
+    mov  x21, x0
+    mov  x0, #0
+    call sfv
+    mov  x22, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, x22
+    cmp  x23, #0
+    b.ne cm1
+    call enc_cinc
+    b    cm_out
+cm1:
+    cmp  x23, #1
+    b.ne cm2
+    call enc_cinv
+    b    cm_out
+cm2:
+    call enc_cneg
+cm_out:
+    call emit_word32
+    pop  x19, x20, x21, x22, x23, x30
+    ret
+endfn
+
+; ---- ccmp_core: x0 = 0 ccmn / 1 ccmp
+fn ccmp_core
+    push x19, x20, x21, x22, x23, x24, x30
+    mov  x24, x0
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #0
+    call sfv
+    mov  x22, x0
+    mov  x0, #1
+    call op_get
+    ldr  w1, [x0]
+    cmp  w1, #OP_IMM
+    b.eq cm_imm
+    mov  x0, #1
+    call rr
+    mov  x20, x0
+    mov  x23, #0
+    b    cm_go
+cm_imm:
+    mov  x0, #1
+    call immv
+    mov  x20, x0
+    mov  x23, #1
+cm_go:
+    mov  x0, #2
+    call immv
+    mov  x21, x0                 ; cond
+    mov  x0, #3
+    call immv
+    mov  x28, x0                 ; nzcv
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, x28
+    mov  x4, x22
+    cmp  x24, #1
+    b.eq cm_cmp
+    cmp  x23, #1
+    b.eq cm_cmni
+    call enc_ccmn_reg
+    b    ccm_out
+cm_cmni:
+    call enc_ccmn_imm
+    b    ccm_out
+cm_cmp:
+    cmp  x23, #1
+    b.eq cm_cmpi
+    call enc_ccmp_reg
+    b    ccm_out
+cm_cmpi:
+    call enc_ccmp_imm
+ccm_out:
+    call emit_word32
+    pop  x19, x20, x21, x22, x23, x24, x28, x30
+    ret
+endfn
+
+; ---- ldstp_core: x0 = 0 stp / 1 ldp;  ldp/stp rt1, rt2, [base, #off]!
+fn ldstp_core
+    push x19, x20, x21, x22, x23, x24, x30
+    mov  x24, x0
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #1
+    call rr
+    mov  x20, x0
+    mov  x0, #2
+    call memr
+    mov  x21, x0
+    ldr  x22, [x21, #24]         ; offset
+    ldr  x1, [x21, #4]           ; flags
+    mov  x23, #0                 ; mode
+    ldr  x1, [x21, #4]
+    and  x1, x1, #4
+    cmp  x1, #4
+    b.ne lp_chk_post
+    mov  x23, #1
+    b    lp_scale
+lp_chk_post:
+    ldr  x1, [x21, #4]
+    and  x1, x1, #8
+    cmp  x1, #8
+    b.ne lp_scale
+    mov  x23, #2
+lp_scale:
+    ldr  x1, [x21, #32]          ; base
+    mov  x2, x1
+    mov  x0, #0
+    call sfv
+    mov  x1, x0
+    mov  x0, #0
+    mov  x3, #8
+    cmp  x1, #1
+    b.eq lp_sc8
+    mov  x3, #4
+lp_sc8:
+    ; scale the byte offset via arithmetic shift (floor, like the
+    ; reference pipeline)
+    cmp  x3, #8
+    b.ne lp_sc4
+    asr  x5, x22, #3
+    b    lp_sc_done
+lp_sc4:
+    asr  x5, x22, #2
+lp_sc_done:
+    mov  x3, x5
+    ; base word
+    mov  x4, #0x28800000
+    cmp  x23, #0
+    b.ne lp_m1
+    orr  x4, x4, #0x800000
+    b    lp_m2
+lp_m1:
+    cmp  x23, #1
+    b.ne lp_m2
+    orr  x4, x4, #0x1000000
+lp_m2:
+    cmp  x24, #1
+    b.ne lp_m3
+    orr  x4, x4, #0xC00000
+lp_m3:
+    lsl  x5, x1, #31
+    orr  x4, x4, x5
+    mov  x0, x19
+    mov  x1, x20
+    mov  x5, x4
+    cmp  x24, #0
+    b.ne lp_ldp
+    call enc_stp
+    b    lp_emit
+lp_ldp:
+    call enc_ldp
+lp_emit:
+    call emit_word32
+    pop  x19, x20, x21, x22, x23, x24, x30
+    ret
+endfn
+
+; ---- excl_core: x0 = 0 ldxr / 1 ldaxr / 2 stxr / 3 stlxr
+fn excl_core
+    push x19, x20, x21, x22, x23, x30
+    mov  x23, x0
+    cmp  x23, #2
+    b.ge ex_store
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #1
+    call rr
+    mov  x20, x0
+    mov  x0, #0
+    call sfv
+    mov  x21, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    cmp  x23, #0
+    b.ne ex_1
+    call enc_ldxr
+    b    ex_out
+ex_1:
+    call enc_ldaxr
+    b    ex_out
+ex_store:
+    mov  x0, #0
+    call rr
+    mov  x19, x0                 ; rs
+    mov  x0, #1
+    call rr
+    mov  x20, x0                 ; rt
+    mov  x0, #2
+    call rr
+    mov  x21, x0                 ; rn
+    mov  x0, #3
+    call sfv
+    mov  x22, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, x22
+    cmp  x23, #2
+    b.ne ex_3
+    call enc_stxr
+    b    ex_out
+ex_3:
+    call enc_stlxr
+ex_out:
+    call emit_word32
+    pop  x19, x20, x21, x22, x23, x30
+    ret
+endfn
+
+; ---- lse_try: match the atomic-memory mnemonics; x0 = 1 handled
+fn lse_try
+    push x19, x20, x21, x22, x23, x30
+    mov  x19, #0                 ; op code
+lse_next:
+    cmp  x19, #9
+    b.ge lse_none
+    lea  x1, lse_names
+    lsl  x2, x19, #3
+    ldr  x1, [x1, x2]
+    mov  x0, x27
+    call str_eq
+    cmp  x0, #1
+    b.eq lse_hit
+    add  x19, x19, #1
+    b    lse_next
+lse_hit:
+    ; ldadd rs, rt, [rn]
+    mov  x0, #0
+    call rr
+    mov  x20, x0
+    mov  x0, #1
+    call rr
+    mov  x21, x0
+    mov  x0, #2
+    call rr
+    mov  x22, x0
+    mov  x0, #2
+    call sfv
+    mov  x23, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, x22
+    mov  x4, x23
+    mov  x5, #0
+    mov  x6, #0
+    call enc_lse
+    call emit_word32
+    mov  x0, #1
+    pop  x19, x20, x21, x22, x23, x30
+    ret
+lse_none:
+    mov  x0, #0
+    pop  x19, x20, x21, x22, x23, x30
+    ret
+endfn
+
+.data
+lse_names:
+    .quad ln_ldadd, ln_ldclr, ln_ldeor, ln_ldset
+    .quad ln_ldsmax, ln_ldsmin, ln_ldumax, ln_ldumin
+    .quad ln_swp
+    .quad 0
+ln_ldadd:  .asciz "ldadd"
+ln_ldclr:  .asciz "ldclr"
+ln_ldeor:  .asciz "ldeor"
+ln_ldset:  .asciz "ldset"
+ln_ldsmax: .asciz "ldsmax"
+ln_ldsmin: .asciz "ldsmin"
+ln_ldumax: .asciz "ldumax"
+ln_ldumin: .asciz "ldumin"
+ln_swp:    .asciz "swp"
+ic_iallu_n: .asciz "iallu"
+ic_ivau_n:  .asciz "ivau"
+dc_zva_n:   .asciz "zva"
+dc_cvac_n:  .asciz "cvac"
+dc_civac_n: .asciz "civac"
+dc_cvau_n:  .asciz "cvau"
+m_fn:   .asciz "fn"
+m_endfn:.asciz "endfn"
+m_call: .asciz "call"
+m_tail: .asciz "tail"
+m_ret:  .asciz "ret"
+m_nop:  .asciz "nop"
+m_push: .asciz "push"
+m_pop:  .asciz "pop"
+m_lea:  .asciz "lea"
+m_sys:  .asciz "sys"
+m_exit: .asciz "exit"
+m_panic:.asciz "panic"
+m_puts: .asciz "puts"
+m_svc:  .asciz "svc"
+m_brk:  .asciz "brk"
+m_msr:  .asciz "msr"
+m_mrs:  .asciz "mrs"
+m_dmb:  .asciz "dmb"
+m_dsb:  .asciz "dsb"
+m_isb:  .asciz "isb"
+m_ic:   .asciz "ic"
+m_dc:   .asciz "dc"
+m_b:    .asciz "b"
+m_bl:   .asciz "bl"
+m_cbz:  .asciz "cbz"
+m_cbnz: .asciz "cbnz"
+m_tbz:  .asciz "tbz"
+m_tbnz: .asciz "tbnz"
+m_br:   .asciz "br"
+m_blr:  .asciz "blr"
+m_adr:  .asciz "adr"
+m_adrp: .asciz "adrp"
+m_mov:  .asciz "mov"
+m_movz: .asciz "movz"
+m_movk: .asciz "movk"
+m_movn: .asciz "movn"
+m_mvn:  .asciz "mvn"
+m_add:  .asciz "add"
+m_sub:  .asciz "sub"
+m_adds: .asciz "adds"
+m_subs: .asciz "subs"
+m_cmp:  .asciz "cmp"
+m_cmn:  .asciz "cmn"
+m_and:  .asciz "and"
+m_orr:  .asciz "orr"
+m_eor:  .asciz "eor"
+m_ands: .asciz "ands"
+m_bic:  .asciz "bic"
+m_orn:  .asciz "orn"
+m_eon:  .asciz "eon"
+m_tst:  .asciz "tst"
+m_lsl:  .asciz "lsl"
+m_lsr:  .asciz "lsr"
+m_asr:  .asciz "asr"
+m_ror:  .asciz "ror"
+m_uxtb: .asciz "uxtb"
+m_uxth: .asciz "uxth"
+m_sxtb: .asciz "sxtb"
+m_sxth: .asciz "sxth"
+m_sxtw: .asciz "sxtw"
+m_mul:  .asciz "mul"
+m_mneg: .asciz "mneg"
+m_madd: .asciz "madd"
+m_msub: .asciz "msub"
+m_udiv: .asciz "udiv"
+m_sdiv: .asciz "sdiv"
+m_csel: .asciz "csel"
+m_csinc:.asciz "csinc"
+m_csinv:.asciz "csinv"
+m_csneg:.asciz "csneg"
+m_cset: .asciz "cset"
+m_csetm:.asciz "csetm"
+m_cinc: .asciz "cinc"
+m_cinv: .asciz "cinv"
+m_cneg: .asciz "cneg"
+m_ccmp: .asciz "ccmp"
+m_ccmn: .asciz "ccmn"
+m_ldp:  .asciz "ldp"
+m_stp:  .asciz "stp"
+m_ldxr: .asciz "ldxr"
+m_ldaxr:.asciz "ldaxr"
+m_stxr: .asciz "stxr"
+m_stlxr:.asciz "stlxr"
+m_cas:  .asciz "cas"

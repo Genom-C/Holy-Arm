@@ -1,0 +1,137 @@
+
+; ==================== harc main ====================
+; Usage: harc SRC.harm... -o OUTPUT
+; Multi-file: every file starts in .text; symbols and fixups are global.
+
+.data
+main_argv: .quad 0
+out_path:  .quad 0
+in_list:   .zero 24
+tok_data:  .quad 0
+
+; ---- main
+fn _start
+    mov  x19, x0                ; argc
+    mov  x20, x1                ; argv
+    lea  x1, main_argv
+    str  x20, [x1]
+    lea  x1, in_list
+    call buf_init
+    call arena_init
+    call parse_init
+    call asm_init
+    ; walk argv: collect inputs, remember -o value
+    mov  x21, #1                ; index
+    mov  x22, #0                ; saw -o flag
+mn_args:
+    cmp  x21, x19
+    b.ge mn_assemble
+    lsl  x1, x21, #3
+    add  x23, x20, x1
+    ldr  x23, [x23]             ; arg ptr
+    ldrb w2, [x23]
+    cmp  w2, #45                ; '-'
+    b.ne mn_input
+    ldrb w2, [x23, #1]
+    cmp  w2, #111               ; 'o'
+    b.ne mn_next
+    mov  x22, #1
+    b    mn_next
+mn_input:
+    cmp  x22, #1
+    b.ne mn_pushin
+    lea  x1, out_path
+    str  x23, [x1]
+    mov  x22, #0
+    b    mn_next
+mn_pushin:
+    lea  x0, in_list
+    mov  x1, x23
+    call buf_qword
+mn_next:
+    add  x21, x21, #1
+    b    mn_args
+mn_assemble:
+    ; per input file: lex, bind globals, assemble
+    lea  x0, in_list
+    ldr  x19, [x0, #16]
+    asr  x19, x19, #3           ; file count
+    ldr  x20, [x0, #8]          ; paths
+    mov  x21, #0
+mn_file:
+    cmp  x21, x19
+    b.ge mn_link
+    lsl  x1, x21, #3
+    add  x22, x20, x1
+    ldr  x0, [x22]              ; path
+    bl   do_file
+    add  x21, x21, #1
+    b    mn_file
+mn_link:
+    call resolve
+    ; errors?
+    lea  x0, err_count
+    ldr  x20, [x0]
+    cmp  x20, #0
+    b.eq mn_write
+    mov  x0, #1
+    mov  x8, #93
+    svc  #0
+mn_write:
+    lea  x0, elf_out
+    call buf_init
+    lea  x0, elf_out
+    call write_elf64
+    ; write the output file
+    lea  x0, out_path
+    ldr  x0, [x0]
+    call sys_open_wr
+    cmp  x0, #0
+    b.ne mn_fd
+    lea  x0, msg_openout
+    mov  x1, #0
+    mov  x2, #0
+    call emit_diag
+    mov  x0, #1
+    mov  x8, #93
+    svc  #0
+mn_fd:
+    mov  x22, x0                ; fd
+    lea  x0, elf_out
+    ldr  x1, [x0, #8]           ; data ptr
+    ldr  x2, [x0, #16]          ; length
+    mov  x0, x22
+    call sys_write
+    mov  x0, x22
+    call sys_close
+    mov  x0, #0
+    mov  x8, #93
+    svc  #0
+endfn
+
+; ---- do_file: x0 = path; lex + assemble one file
+fn do_file
+    push x19, x20, x21, x30
+    mov  x19, x0
+    call lex_file
+    mov  x20, x0                ; token count
+    lea  x1, tok_data
+    lea  x2, tok_buf
+    ldr  x2, [x2, #8]
+    str  x2, [x1]
+    lea  x1, p_toks
+    lea  x2, tok_buf
+    ldr  x2, [x2, #8]
+    str  x2, [x1]
+    lea  x1, p_tokn
+    str  x20, [x1]
+    lea  x0, p_cursec
+    mov  x1, #SEC_TEXT
+    str  x1, [x0]
+    call stmt_loop
+    pop  x19, x20, x21, x30
+    ret
+endfn
+
+.data
+msg_openout: .asciz "cannot open output file"

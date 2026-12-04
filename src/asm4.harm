@@ -1,0 +1,573 @@
+
+; ==================== dispatcher helper cores ====================
+; Shared operand plumbing for dispatch64. Operands were parsed by
+; parse_operands; helpers read them by index.
+
+.data
+bm_nb: .quad 0
+bm_s:  .quad 0
+bm_r:  .quad 0
+
+; ---- bm_fields: x0 = packed (nb<<44 | s<<22 | r) -> globals
+fn bm_fields
+    and  x1, x0, #0x3FFFFF
+    lea  x2, bm_r
+    str  x1, [x2]
+    lsr  x1, x0, #22
+    and  x1, x1, #0x3FFFFF
+    lea  x2, bm_s
+    str  x1, [x2]
+    lsr  x1, x0, #44
+    lea  x2, bm_nb
+    str  x1, [x2]
+    ret
+endfn
+
+; ---- do_mov
+fn do_mov
+    push x19, x20, x21, x30
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #0
+    call sfv
+    mov  x20, x0
+    mov  x0, #1
+    call op_get
+    ldr  w1, [x0]
+    cmp  w1, #OP_REG
+    b.eq mv_reg
+    mov  x0, #1
+    call immv
+    mov  x21, x0
+    mov  x0, x19
+    mov  x1, x21
+    call mov_imm_emit
+    b    mv_out
+mv_reg:
+    mov  x0, #1
+    call rr
+    mov  x21, x0
+    mov  x0, x19
+    mov  x1, x21
+    mov  x2, x20
+    call enc_mov_reg
+    call emit_word32
+mv_out:
+    pop  x19, x20, x21, x30
+    ret
+endfn
+
+; ---- do_push / do_pop (pairs; odd register spilled with a word push)
+fn do_push
+    push x19, x20, x21, x22, x30
+    call opn
+    mov  x20, x0
+    mov  x19, #0
+pu_loop:
+    cmp  x19, x20
+    b.ge pu_out
+    add  x22, x19, #1
+    cmp  x22, x20
+    b.ge pu_last
+    mov  x0, x19
+    call rr
+    mov  x21, x0
+    mov  x0, x22
+    call rr
+    mov  x22, x0
+    mov  x0, x21
+    mov  x1, x22
+    mov  x2, #31
+    mov  x3, #-2
+    mov  x4, #0x29800000
+    orr  x4, x4, #0x80000000
+    call enc_stp
+    call emit_word32
+    add  x19, x19, #2
+    b    pu_loop
+pu_last:
+    mov  x0, x19
+    call rr
+    mov  x21, x0
+    mov  x0, #1
+    mov  x1, #0
+    mov  x2, #31
+    mov  x3, x21
+    mov  x4, #-16
+    mov  x5, #0
+    call enc_ls_wback
+    call emit_word32
+pu_out:
+    pop  x19, x20, x21, x22, x30
+    ret
+endfn
+
+fn do_pop
+    push x19, x20, x21, x22, x30
+    call opn
+    mov  x20, x0
+    sub  x19, x20, #2
+dpo_loop:
+    cmp  x19, #0
+    b.lt dpo_last
+    mov  x0, x19
+    call rr
+    mov  x21, x0
+    add  x0, x19, #1
+    call rr
+    mov  x22, x0
+    mov  x0, x21
+    mov  x1, x22
+    mov  x2, #31
+    mov  x3, #2
+    mov  x4, #0x28C00000
+    orr  x4, x4, #0x80000000
+    call enc_ldp
+    call emit_word32
+    sub  x19, x19, #2
+    b    dpo_loop
+dpo_last:
+    cmp  x20, #2
+    b.lt dpo_odd
+    b    dpo_out
+dpo_odd:
+    sub  x21, x20, #1
+    mov  x0, x21
+    call rr
+    mov  x21, x0
+    mov  x0, #1
+    mov  x1, #1
+    mov  x2, #31
+    mov  x3, x21
+    mov  x4, #16
+    mov  x5, #1
+    call enc_ls_wback
+    call emit_word32
+dpo_out:
+    pop  x19, x20, x21, x22, x30
+    ret
+endfn
+
+; ---- rodata_insert: x0 = msg ptr, x1 = len -> x0 = label name ptr
+.data
+ro_map: .zero 24
+namebuf: .zero 32
+
+fn rodata_insert
+    push x19, x20, x21, x22, x23, x30
+    mov  x19, x0
+    mov  x20, x1
+    lea  x0, ro_map
+    ldr  x21, [x0, #16]
+    asr  x21, x21, #4
+    ldr  x22, [x0, #8]
+    mov  x23, #0
+ri_scan:
+    cmp  x23, x21
+    b.ge ri_new
+    lsl  x1, x23, #4
+    add  x1, x22, x1
+    ldr  x0, [x1]
+    cmp  x0, x19
+    b.eq ri_found
+    add  x23, x23, #1
+    b    ri_scan
+ri_found:
+    lsl  x1, x23, #4
+    add  x0, x22, x1
+    ldr  x0, [x0, #8]
+    pop  x19, x20, x21, x22, x23, x30
+    ret
+ri_new:
+    lea  x0, p_cursec
+    ldr  x23, [x0]
+    mov  x1, #SEC_RODATA
+    str  x1, [x0]
+    call cur_off
+    mov  x21, x0
+ri_al:
+    and  x1, x21, #7
+    cmp  x1, #0
+    b.eq ri_al_done
+    mov  x0, #0
+    call emit_byte
+    add  x21, x21, #1
+    b    ri_al
+ri_al_done:
+    lea  x0, namebuf
+    mov  x1, #46
+    strb w1, [x0]
+    mov  x1, #76
+    strb w1, [x0, #1]
+    mov  x1, #115
+    strb w1, [x0, #2]
+    lea  x0, ro_count
+    ldr  x0, [x0]
+    lea  x1, namebuf
+    add  x1, x1, #3
+    call u32_dec
+    lea  x1, namebuf
+    add  x1, x1, #3
+    mov  x2, x0
+    add  x1, x1, x2
+    mov  x2, #0
+    strb w2, [x1]
+    lea  x0, ro_count
+    ldr  x1, [x0]
+    add  x1, x1, #1
+    str  x1, [x0]
+    lea  x0, namebuf
+    call str_len
+    mov  x22, x0
+    lea  x0, namebuf
+    mov  x1, x22
+    call emit_bytes
+    lea  x0, ro_map
+    mov  x1, #16
+    call buf_need
+    lea  x0, ro_map
+    ldr  x1, [x0, #8]
+    ldr  x2, [x0, #16]
+    add  x1, x1, x2
+    str  x19, [x1]
+    lea  x2, namebuf
+    str  x2, [x1, #8]
+    ldr  x2, [x0, #16]
+    add  x2, x2, #16
+    str  x2, [x0, #16]
+    lea  x0, namebuf
+    mov  x1, #SEC_RODATA
+    mov  x2, x21
+    call label_bind
+    lea  x0, p_cursec
+    str  x23, [x0]
+    lea  x0, namebuf
+    pop  x19, x20, x21, x22, x23, x30
+    ret
+endfn
+
+; ---- do_puts: x0..x2 unused; reads operand 0 (string)
+.data
+nlmsg: .zero 4
+
+fn do_puts
+    push x19, x20, x21, x30
+    call opn
+    cmp  x0, #1
+    b.lt puts_out
+    mov  x0, #0
+    call op_get
+    ldr  x19, [x0, #16]
+    mov  x0, x19
+    call str_len
+    add  x20, x0, #1              ; bytes incl. newline
+    mov  x1, #10
+    lea  x0, nlmsg
+    strb w1, [x0]
+    mov  x0, x19
+    mov  x1, x20
+    call rodata_insert
+    mov  x21, x0
+    mov  x0, #1
+    call mov_imm_emit
+    mov  x0, #FX_ADRP
+    mov  x1, x21
+    call emit_fix
+    mov  x0, #1
+    mov  x1, #0
+    call enc_adrp
+    call emit_word32
+    mov  x0, #FX_ADD12
+    mov  x1, x21
+    call emit_fix
+    mov  x0, #1
+    mov  x1, #1
+    mov  x2, #0
+    mov  x3, #0
+    mov  x4, #1
+    call enc_add_imm
+    call emit_word32
+    mov  x0, #2
+    mov  x1, x20
+    call mov_imm_emit
+    mov  x0, #8
+    mov  x1, #64
+    call mov_imm_emit
+    mov  x0, #0
+    mov  x1, #0
+    call enc_svc
+    call emit_word32
+puts_out:
+    pop  x19, x20, x21, x30
+    ret
+endfn
+
+fn do_panic
+    push x19, x20, x21, x30
+    call opn
+    cmp  x0, #1
+    b.lt pn_out
+    mov  x0, #0
+    call op_get
+    ldr  x19, [x0, #16]
+    mov  x0, x19
+    call str_len
+    add  x20, x0, #1
+    mov  x1, #10
+    lea  x0, nlmsg
+    strb w1, [x0]
+    mov  x0, x19
+    mov  x1, x20
+    call rodata_insert
+    mov  x21, x0
+    mov  x0, #2
+    call mov_imm_emit
+    mov  x0, #FX_ADRP
+    mov  x1, x21
+    call emit_fix
+    mov  x0, #1
+    mov  x1, #0
+    call enc_adrp
+    call emit_word32
+    mov  x0, #FX_ADD12
+    mov  x1, x21
+    call emit_fix
+    mov  x0, #1
+    mov  x1, #1
+    mov  x2, #0
+    mov  x3, #0
+    mov  x4, #1
+    call enc_add_imm
+    call emit_word32
+    mov  x0, #2
+    mov  x1, x20
+    call mov_imm_emit
+    mov  x0, #8
+    mov  x1, #64
+    call mov_imm_emit
+    mov  x0, #0
+    mov  x1, #0
+    call enc_svc
+    call emit_word32
+    mov  x0, #1
+    call mov_imm_emit
+    mov  x0, #8
+    mov  x1, #93
+    call mov_imm_emit
+    mov  x0, #0
+    mov  x1, #0
+    call enc_svc
+    call emit_word32
+pn_out:
+    pop  x19, x20, x21, x30
+    ret
+endfn
+
+; ---- addsub_core: x0 = 0 add / 1 sub; add/sub rd, rn, (imm | reg)
+fn addsub_core
+    push x19, x20, x21, x22, x23, x30
+    mov  x23, x0                  ; is-sub
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #1
+    call rr
+    mov  x20, x0
+    mov  x0, #0
+    call sfv
+    mov  x22, x0
+    mov  x0, #2
+    call op_get
+    ldr  w1, [x0]
+    cmp  w1, #OP_IMM
+    b.eq as_imm
+    cmp  w1, #OP_LABEL
+    b.eq as_imm
+    mov  x0, #2
+    call rr
+    mov  x21, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, #0
+    mov  x4, #0
+    mov  x7, x22
+    cmp  x23, #1
+    b.eq as_regsub
+    call enc_add_shift
+    b    as_emit
+as_regsub:
+    call enc_sub_shift
+as_emit:
+    call emit_word32
+    pop  x19, x20, x21, x22, x23, x30
+    ret
+as_imm:
+    mov  x0, #2
+    call immv
+    mov  x21, x0
+    mov  x0, #4095
+    cmp  x21, x0
+    b.gt as_big
+    cmp  x21, #0
+    b.lt as_neg
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, #0
+    mov  x4, x22
+    cmp  x23, #1
+    b.eq as_i_sub
+    call enc_add_imm
+    b    as_emit
+as_i_sub:
+    call enc_sub_imm
+    b    as_emit
+as_neg:
+    mov  x1, #0
+    sub  x21, x1, x21
+    mov  x0, #-4095
+    cmp  x21, x0
+    b.lt as_big
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, #0
+    mov  x4, x22
+    cmp  x23, #1
+    b.eq as_n_sub
+    call enc_sub_imm
+    b    as_emit
+as_n_sub:
+    call enc_add_imm
+    b    as_emit
+as_big:
+    ; route big immediates through x15 (caller-saved scratch)
+    mov  x0, #15
+    mov  x1, x21
+    call mov_imm_emit
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, #15
+    mov  x3, #0
+    mov  x4, #0
+    mov  x7, x22
+    cmp  x23, #1
+    b.eq as_b_sub
+    call enc_add_shift
+    b    as_emit
+as_b_sub:
+    call enc_sub_shift
+    b    as_emit
+endfn
+
+; ---- logic_core: x0 = base opcode word (and/orr/eor/ands)
+fn logic_core
+    push x19, x20, x21, x22, x23, x24, x30
+    mov  x23, x0                  ; base
+    mov  x0, #0
+    call rr
+    mov  x19, x0
+    mov  x0, #0
+    call sfv
+    mov  x20, x0
+    mov  x0, #2
+    call op_get
+    ldr  w1, [x0]
+    cmp  w1, #OP_IMM
+    b.eq lc_imm
+    mov  x0, #2
+    call rr
+    mov  x21, x0
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x21
+    mov  x3, #0
+    mov  x4, #0
+    mov  x7, x20
+    lsr  x24, x23, #24
+    cmp  x24, #0x12
+    b.ne lc_r2
+    call enc_and_shift
+    b    lc_emit
+lc_r2:
+    cmp  x24, #0x32
+    b.ne lc_r3
+    call enc_orr_shift
+    b    lc_emit
+lc_r3:
+    cmp  x24, #0x52
+    b.ne lc_r4
+    call enc_eor_shift
+    b    lc_emit
+lc_r4:
+    call enc_ands_shift
+    b    lc_emit
+lc_imm:
+    mov  x0, #2
+    call immv
+    mov  x21, x0
+    mov  x0, x21
+    mov  x1, x20
+    call enc_bitmask
+    cmp  x0, #-1
+    b.ne lc_bm
+    lea  x0, msg_bitmask
+    call err_here
+    b    lc_out
+lc_bm:
+    mov  x22, x0
+    call bm_fields
+    lea  x0, bm_nb
+    ldr  x1, [x0]
+    lsl  x1, x1, #22
+    orr  x23, x23, x1
+    lea  x0, bm_r
+    ldr  x1, [x0]
+    lsl  x1, x1, #16
+    orr  x23, x23, x1
+    lea  x0, bm_s
+    ldr  x1, [x0]
+    lsl  x1, x1, #10
+    orr  x23, x23, x1
+    mov  x1, x20
+    lsl  x1, x1, #31
+    orr  x23, x23, x1
+    mov  x1, x20
+    mov  x2, x19
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x22
+    mov  x3, x20
+    cmp  x20, #1
+    b.eq lc_sf0
+    mov  x3, #1
+lc_sf0:
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, x22
+    mov  x3, x20
+    lsr  x24, x23, #24
+    cmp  x24, #0x12
+    b.ne lc_i2
+    call enc_and_imm
+    b    lc_emit
+lc_i2:
+    cmp  x24, #0x32
+    b.ne lc_i3
+    call enc_orr_imm
+    b    lc_emit
+lc_i3:
+    cmp  x24, #0x52
+    b.ne lc_i4
+    call enc_eor_imm
+    b    lc_emit
+lc_i4:
+    call enc_ands_imm
+lc_emit:
+    call emit_word32
+lc_out:
+    pop  x19, x20, x21, x22, x23, x24, x30
+    ret
+endfn

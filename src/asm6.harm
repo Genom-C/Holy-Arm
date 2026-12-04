@@ -1,0 +1,215 @@
+
+; ---- ls_try: match ldr/str family with all addressing modes.
+; x0 = 1 handled.
+.data
+ls_names:
+    .quad ls_strb, ls_ldrb, ls_ldrsb, ls_strh, ls_ldrh, ls_ldrsh
+    .quad ls_str, ls_ldr, ls_ldrsw, 0
+ls_strb:  .asciz "strb"
+ls_ldrb:  .asciz "ldrb"
+ls_ldrsb: .asciz "ldrsb"
+ls_strh:  .asciz "strh"
+ls_ldrh:  .asciz "ldrh"
+ls_ldrsh: .asciz "ldrsh"
+ls_str:   .asciz "str"
+ls_ldr:   .asciz "ldr"
+ls_ldrsw: .asciz "ldrsw"
+
+fn ls_try
+    push x19, x20, x21, x22, x23, x24, x25, x26, x30
+    ; find the mnemonic in the table: x19 = index (0..8)
+    mov  x19, #0
+lt_scan:
+    lea  x1, ls_names
+    lsl  x2, x19, #3
+    ldr  x1, [x1, x2]
+    cmp  x1, #0
+    b.eq lt_none
+    mov  x0, x27
+    call str_eq
+    cmp  x0, #1
+    b.eq lt_hit
+    add  x19, x19, #1
+    b    lt_scan
+lt_hit:
+    ; size/opc table (matches the reference ls_opc)
+    ;   strb(0,0) ldrb(1,0) ldrsb(2|3,0) strh(0,1) ldrh(1,1) ldrsh(2|3,1)
+    ;   str(0,3|2) ldr(1,3|2) ldrsw(2,2)
+    mov  x0, #0
+    call sfv
+    mov  x20, x0                 ; sf
+    mov  x21, #0                 ; size
+    mov  x22, #0                 ; opc
+    cmp  x19, #1
+    b.eq lt_opc1
+    cmp  x19, #4
+    b.eq lt_opc1h
+    cmp  x19, #7
+    b.eq lt_opc1
+    cmp  x19, #2
+    b.eq lt_sbx
+    cmp  x19, #5
+    b.eq lt_shx
+    cmp  x19, #8
+    b.eq lt_swx
+    b    lt_sized
+lt_opc1h:
+    mov  x21, #1
+lt_opc1:
+    mov  x22, #1
+    b    lt_sized
+lt_sbx:
+    mov  x22, #2
+    cmp  x20, #1
+    b.eq lt_sized
+    mov  x22, #3
+    b    lt_sized
+lt_shx:
+    mov  x21, #1
+    mov  x22, #2
+    cmp  x20, #1
+    b.eq lt_sized
+    mov  x22, #3
+    b    lt_sized
+lt_swx:
+    mov  x21, #2
+    mov  x22, #2
+lt_sized:
+    ; word forms (str/ldr/ldrsw): size 3 for x, 2 for w
+    cmp  x19, #6
+    b.lt lt_scale
+    cmp  x19, #8
+    b.gt lt_scale
+    mov  x21, #3
+    cmp  x20, #1
+    b.eq lt_scale
+    mov  x21, #2
+lt_scale:
+    mov  x23, #8
+    cmp  x20, #1
+    b.eq lt_scw
+    mov  x23, #4
+lt_scw:
+    cmp  x19, #0
+    b.eq lt_sc1
+    cmp  x19, #1
+    b.eq lt_sc1
+    cmp  x19, #2
+    b.eq lt_sc1
+    cmp  x19, #3
+    b.eq lt_sc2
+    cmp  x19, #4
+    b.eq lt_sc2
+    cmp  x19, #5
+    b.eq lt_sc2
+    b    lt_sc_done
+lt_sc1:
+    mov  x23, #1
+    b    lt_sc_done
+lt_sc2:
+    mov  x23, #2
+lt_sc_done:
+    mov  x0, #0
+    call rr
+    mov  x24, x0                 ; rt
+    mov  x0, #1
+    call memr
+    mov  x25, x0                 ; mem record
+    ldr  x26, [x25, #24]         ; offset
+    ldr  x1, [x25, #4]           ; flags
+    and  x1, x1, #16
+    cmp  x1, #16
+    b.ne lt_chk_pre
+    ; register offset form
+    ldr  x1, [x25, #32]          ; base -> rn
+    ldr  x3, [x25, #40]          ; index -> rm
+    mov  x2, x24                 ; rt
+    mov  x0, x21                 ; size
+    mov  x4, #0                  ; s
+    call enc_ldr_reg
+    call emit_word32
+    mov  x0, #1
+    pop  x19, x20, x21, x22, x23, x24, x25, x26, x30
+    ret
+lt_chk_pre:
+    ldr  x1, [x25, #4]
+    and  x1, x1, #4
+    cmp  x1, #4
+    b.ne lt_chk_post
+    mov  x0, x21
+    mov  x1, x22
+    ldr  x2, [x25, #32]
+    mov  x3, x24
+    mov  x4, x26
+    mov  x5, #0
+    call enc_ls_wback
+    call emit_word32
+    mov  x0, #1
+    pop  x19, x20, x21, x22, x23, x24, x25, x26, x30
+    ret
+lt_chk_post:
+    ldr  x1, [x25, #4]
+    and  x1, x1, #8
+    cmp  x1, #8
+    b.ne lt_chk_u
+    mov  x0, x21
+    mov  x1, x22
+    ldr  x2, [x25, #32]
+    mov  x3, x24
+    mov  x4, x26
+    mov  x5, #1
+    call enc_ls_wback
+    call emit_word32
+    mov  x0, #1
+    pop  x19, x20, x21, x22, x23, x24, x25, x26, x30
+    ret
+lt_chk_u:
+    cmp  x26, #0
+    b.lt lt_unscaled
+    mov  x1, x23
+    udiv x2, x26, x1
+    mul  x1, x2, x1
+    sub  x1, x26, x1
+    cmp  x1, #0
+    b.ne lt_unscaled
+    mov  x1, #0xFFF
+    cmp  x2, x1
+    b.gt lt_unscaled
+    mov  x0, x21
+    mov  x1, x22
+    ldr  x2, [x25, #32]
+    mov  x3, x24
+    mov  x4, x2
+    call enc_ls_imm
+    call emit_word32
+    mov  x0, #1
+    pop  x19, x20, x21, x22, x23, x24, x25, x26, x30
+    ret
+lt_unscaled:
+    mov  x0, #-256
+    cmp  x26, x0
+    b.lt lt_oob
+    mov  x0, #255
+    cmp  x26, x0
+    b.gt lt_oob
+    mov  x0, x21
+    mov  x1, x22
+    ldr  x2, [x25, #32]
+    mov  x3, x24
+    mov  x4, x26
+    call enc_ls_unscaled
+    call emit_word32
+    mov  x0, #1
+    pop  x19, x20, x21, x22, x23, x24, x25, x26, x30
+    ret
+lt_oob:
+    lea  x0, msg_range
+    call err_here
+    mov  x0, #1
+    pop  x19, x20, x21, x22, x23, x24, x25, x26, x30
+    ret
+lt_none:
+    mov  x0, #0
+    pop  x19, x20, x21, x22, x23, x24, x25, x26, x30
+    ret
+endfn

@@ -1,0 +1,525 @@
+; harc/asm -- statement loop, operand parser and the A64 dispatcher of
+; the self-hosted Holy Arm assembler.
+;
+; Operand records live in a dynbuf, 48 bytes each:
+;   op@0(w32)  flags@4(w32)  regn@8  val@16  off@24  base@32  index@40 len@44
+;   op: 1 reg, 2 imm, 3 label, 4 mem, 5 str
+;   flags: bit0 w-name, bit1 mem-has-off, bit2 mem-pre, bit3 mem-post,
+;          bit4 mem-index
+;
+; Statement order mirrors the reference pipeline: conditionals, macro
+; definitions, macro calls, label definitions, directives, instructions.
+
+.const OP_REG, 1
+.const OP_IMM, 2
+.const OP_LABEL, 3
+.const OP_MEM, 4
+.const OP_STR, 5
+
+.data
+op_buf:   .zero 24
+w_tmp:    .quad 0
+cur_line: .quad 0
+cond_buf: .zero 24
+ro_count: .quad 0
+
+; ---- asm_init
+fn asm_init
+    push x30
+    lea  x0, op_buf
+    call buf_init
+    lea  x0, cond_buf
+    call buf_init
+    lea  x1, ro_count
+    mov  x2, #0
+    str  x2, [x1]
+    pop  x30
+    ret
+endfn
+
+; ---- op_clear: reset the operand dynbuf length
+fn op_clear
+    lea  x0, op_buf
+    mov  x1, #0
+    str  x1, [x0, #16]
+    ret
+endfn
+
+; ---- op_add5: x0 op, x1 flags, x2 regn, x3 val, x4 off -> new record
+fn op_add5
+    push x19, x20, x21, x22, x23, x30
+    mov  x19, x0
+    mov  x20, x1
+    mov  x21, x2
+    mov  x22, x3
+    mov  x23, x4
+    lea  x0, op_buf
+    mov  x1, #48
+    call buf_need
+    lea  x0, op_buf
+    ldr  x1, [x0, #8]
+    ldr  x2, [x0, #16]
+    add  x1, x1, x2
+    str  w19, [x1]
+    str  w20, [x1, #4]
+    str  x21, [x1, #8]
+    str  x22, [x1, #16]
+    str  x23, [x1, #24]
+    mov  x3, #0
+    str  x3, [x1, #32]
+    str  x3, [x1, #40]
+    str  w3, [x1, #44]
+    ldr  x2, [x0, #16]
+    add  x2, x2, #48
+    str  x2, [x0, #16]
+    pop  x19, x20, x21, x22, x23, x30
+    ret
+endfn
+
+; ---- op_get: x0 = index -> x0 = record ptr or 0
+fn op_get
+    push x1, x2, x3
+    mov  x3, #48
+    mul  x0, x0, x3
+    lea  x1, op_buf
+    ldr  x2, [x1, #16]
+    cmp  x0, x2
+    b.ge og_none
+    ldr  x2, [x1, #8]
+    add  x0, x2, x0
+    pop  x1, x2, x3
+    ret
+og_none:
+    mov  x0, #0
+    pop  x1, x2, x3
+    ret
+endfn
+
+; ---- reg_num: x0 = name -> x0 = number or -1 (x1 = 1 when w-name)
+fn reg_num
+    push x4, x5
+    mov  x4, x0
+    mov  x5, #0
+    ldrb w2, [x4]
+    cmp  w2, #120                 ; 'x'
+    b.eq rn_xw
+    cmp  w2, #119                 ; 'w'
+    b.eq rn_w
+    cmp  w2, #114                 ; 'r' (A32 spelling)
+    b.eq rn_w
+    mov  x0, x4
+    lea  x1, rn_sp
+    call str_eq
+    cmp  x0, #1
+    b.eq rn_31
+    mov  x0, x4
+    lea  x1, rn_xzr
+    call str_eq
+    cmp  x0, #1
+    b.eq rn_31
+    mov  x0, x4
+    lea  x1, rn_wzr
+    call str_eq
+    cmp  x0, #1
+    b.eq rn_31w
+    mov  x0, x4
+    lea  x1, rn_lr
+    call str_eq
+    cmp  x0, #1
+    b.eq rn_30
+    mov  x0, x4
+    lea  x1, rn_fp
+    call str_eq
+    cmp  x0, #1
+    b.eq rn_29
+    mov  x0, #-1
+    pop  x4, x5
+    ret
+rn_w:
+    mov  x5, #1
+rn_xw:
+    add  x0, x4, #1
+    call dec_u32_p
+    cmp  x0, #-1
+    b.eq rn_bad
+    cmp  x0, #30
+    b.gt rn_bad
+    mov  x1, x5
+    pop  x4, x5
+    ret
+rn_31:
+    mov  x0, #31
+    pop  x4, x5
+    ret
+rn_31w:
+    mov  x0, #31
+    mov  x1, #1
+    pop  x4, x5
+    ret
+rn_30:
+    mov  x0, #30
+    pop  x4, x5
+    ret
+rn_29:
+    mov  x0, #29
+    pop  x4, x5
+    ret
+rn_bad:
+    mov  x0, #-1
+    pop  x4, x5
+    ret
+endfn
+
+.data
+rn_sp:  .asciz "sp"
+rn_xzr: .asciz "xzr"
+rn_wzr: .asciz "wzr"
+rn_lr:  .asciz "lr"
+rn_fp:  .asciz "fp"
+
+; ---- parse_operands: cursor past the mnemonic; fills op_buf
+fn parse_operands
+    push x19, x20, x21, x22, x23, x24, x25, x30
+    call op_clear
+    lea  x19, p_toki
+    ldr  x19, [x19]              ; cursor
+    lea  x20, p_tokn
+    ldr  x20, [x20]              ; count
+    lea  x21, p_toks
+    ldr  x21, [x21]              ; array
+po_loop:
+    cmp  x19, x20
+    b.ge po_done
+    mov  x23, #24
+    mul  x22, x19, x23
+    add  x22, x21, x22           ; token record
+    ldr  w3, [x22]
+    cmp  w3, #TK_NL
+    b.eq po_done
+    cmp  w3, #TK_EOF
+    b.eq po_done
+    cmp  w3, #TK_PUNCT
+    b.eq po_punct
+    cmp  w3, #TK_ID
+    b.eq po_id
+    cmp  w3, #TK_NUM
+    b.eq po_num
+    cmp  w3, #TK_STR
+    b.eq po_str
+    b    po_adv
+po_num:
+    ldr  x0, [x22, #8]
+    call num_value
+    mov  x1, x0
+    mov  x0, #OP_IMM
+    mov  x2, #0
+    mov  x3, x1
+    mov  x4, #0
+    call op_add5
+    b    po_adv
+po_str:
+    mov  x0, #OP_STR
+    mov  x1, #0
+    mov  x2, #0
+    ldr  x3, [x22, #8]
+    mov  x4, #0
+    call op_add5
+    b    po_adv
+po_punct:
+    ldr  x1, [x22, #8]
+    cmp  x1, #35                 ; '#'
+    b.eq po_adv
+    cmp  x1, #91                 ; '['
+    b.eq po_mem
+    cmp  x1, #45                 ; '-'
+    b.eq po_neg
+    b    po_adv
+po_neg:
+    add  x0, x19, #1
+    cmp  x0, x20
+    b.ge po_adv
+    mov  x25, #24
+    mul  x24, x0, x25
+    add  x24, x21, x24
+    ldr  w6, [x24]
+    cmp  w6, #TK_NUM
+    b.ne po_adv
+    ldr  x0, [x24, #8]
+    call num_value
+    mov  x1, #0
+    sub  x1, x1, x0              ; negate
+    mov  x0, #OP_IMM
+    mov  x2, #0
+    mov  x3, x1
+    mov  x4, #0
+    call op_add5
+    add  x19, x19, #2
+    b    po_loop
+po_id:
+    ldr  x0, [x22, #8]
+    call reg_num
+    cmp  x0, #-1
+    b.eq po_label
+    mov  x24, x0                 ; reg number
+    mov  x25, x1                 ; w flag
+    mov  x0, #OP_REG
+    mov  x2, x24
+    mov  x3, #0
+    mov  x4, #0
+    mov  x1, x25
+    call op_add5
+    b    po_adv
+po_label:
+    mov  x0, #OP_LABEL
+    mov  x1, #0
+    mov  x2, #0
+    ldr  x3, [x22, #8]
+    mov  x4, #0
+    call op_add5
+    b    po_adv
+po_mem:
+    add  x19, x19, #1            ; past '['
+    cmp  x19, x20
+    b.ge po_done
+    mov  x25, #24
+    mul  x22, x19, x25
+    add  x22, x21, x22
+    ldr  x0, [x22, #8]
+    call reg_num
+    mov  x4, x0                  ; base reg
+    add  x19, x19, #1
+    ; optional ", #off" / ", xm" then ']' / ']!'
+    mov  x5, #0                  ; offset
+    mov  x6, #0                  ; flags
+    mov  x7, #-1                 ; index reg
+pm_check_off:
+    cmp  x19, x20
+    b.ge pm_emit
+    mul  x22, x19, x25
+    add  x22, x21, x22
+    ldr  w3, [x22]
+    cmp  w3, #TK_PUNCT
+    b.ne pm_emit
+    ldr  x1, [x22, #8]
+    cmp  x1, #93                 ; ']'
+    b.eq pm_close
+    cmp  x1, #44                 ; ','
+    b.ne pm_emit
+    add  x19, x19, #1
+    cmp  x19, x20
+    b.ge pm_emit
+    mul  x22, x19, x25
+    add  x22, x21, x22
+    ldr  w3, [x22]
+    cmp  w3, #TK_PUNCT
+    b.ne pm_idx
+    ldr  x1, [x22, #8]
+    cmp  x1, #35                 ; '#'
+    b.ne pm_emit
+    add  x19, x19, #1
+    cmp  x19, x20
+    b.ge pm_emit
+    mul  x22, x19, x25
+    add  x22, x21, x22
+    ldr  w3, [x22]
+    cmp  w3, #TK_NUM
+    b.ne pm_negoff
+    ldr  x0, [x22, #8]
+    call num_value
+    mov  x5, x0
+    mov  x6, #2                  ; has-off
+    add  x19, x19, #1
+    b    pm_close
+pm_negoff:
+    ldr  w3, [x22]
+    cmp  w3, #TK_PUNCT
+    b.ne pm_close
+    ldr  x1, [x22, #8]
+    cmp  x1, #45
+    b.ne pm_close
+    add  x19, x19, #1
+    cmp  x19, x20
+    b.ge pm_emit
+    mul  x22, x19, x25
+    add  x22, x21, x22
+    ldr  w3, [x22]
+    cmp  w3, #TK_NUM
+    b.ne pm_close
+    ldr  x0, [x22, #8]
+    call num_value
+    mov  x1, #0
+    sub  x5, x1, x0
+    mov  x6, #2
+    add  x19, x19, #1
+    b    pm_close
+pm_idx:
+    ldr  x0, [x22, #8]
+    call reg_num
+    cmp  x0, #-1
+    b.eq pm_close
+    mov  x7, x0
+    mov  x6, #16                 ; index
+    add  x19, x19, #1
+pm_close:
+    ; expect ']'
+    cmp  x19, x20
+    b.ge pm_emit
+    mul  x22, x19, x25
+    add  x22, x21, x22
+    ldr  w3, [x22]
+    cmp  w3, #TK_PUNCT
+    b.ne pm_emit
+    ldr  x1, [x22, #8]
+    cmp  x1, #93
+    b.ne pm_emit
+    add  x19, x19, #1
+    ; optional '!' (pre-index writeback)
+    cmp  x19, x20
+    b.ge pm_emit
+    mul  x22, x19, x25
+    add  x22, x21, x22
+    ldr  w3, [x22]
+    cmp  w3, #TK_PUNCT
+    b.ne pm_emit2
+    ldr  x1, [x22, #8]
+    cmp  x1, #33                 ; '!'
+    b.ne pm_emit2
+    orr  x6, x6, #4              ; pre
+    add  x19, x19, #1
+pm_emit2:
+    ; optional post-index ", #off" outside the brackets
+    cmp  x19, x20
+    b.ge pm_emit
+    mul  x22, x19, x25
+    add  x22, x21, x22
+    ldr  w3, [x22]
+    cmp  w3, #TK_PUNCT
+    b.ne pm_emit
+    ldr  x1, [x22, #8]
+    cmp  x1, #44
+    b.ne pm_emit
+    add  x19, x19, #1
+    cmp  x19, x20
+    b.ge pm_emit
+    mul  x22, x19, x25
+    add  x22, x21, x22
+    ldr  w3, [x22]
+    cmp  w3, #TK_PUNCT
+    b.ne pm_postnum
+    ldr  x1, [x22, #8]
+    cmp  x1, #35
+    b.ne pm_emit
+    add  x19, x19, #1
+    cmp  x19, x20
+    b.ge pm_emit
+    mul  x22, x19, x25
+    add  x22, x21, x22
+    ldr  w3, [x22]
+    cmp  w3, #TK_NUM
+    b.ne pm_emit
+    ldr  x0, [x22, #8]
+    call num_value
+    mov  x5, x0
+    orr  x6, x6, #2
+    orr  x6, x6, #8              ; post
+    add  x19, x19, #1
+    b    pm_emit
+pm_postnum:
+    ldr  w3, [x22]
+    cmp  w3, #TK_NUM
+    b.ne pm_emit
+    ldr  x0, [x22, #8]
+    call num_value
+    mov  x5, x0
+    orr  x6, x6, #2
+    orr  x6, x6, #8
+    add  x19, x19, #1
+pm_emit:
+    mov  x0, #OP_MEM
+    mov  x1, x6
+    mov  x2, #0
+    mov  x3, x5                  ; off
+    mov  x4, #0
+    call op_add5
+    lea  x0, op_buf
+    ldr  x1, [x0, #16]
+    sub  x1, x1, #48
+    ldr  x2, [x0, #8]
+    add  x1, x2, x1
+    str  x4, [x1, #32]           ; base
+    str  x7, [x1, #40]           ; index
+    b    po_loop
+po_adv:
+    ; skip a comma if present
+    cmp  x19, x20
+    b.ge po_done2
+    mul  x22, x19, x25
+    add  x22, x21, x22
+    ldr  w3, [x22]
+    cmp  w3, #TK_PUNCT
+    b.ne po_adv2
+    ldr  x1, [x22, #8]
+    cmp  x1, #44
+    b.ne po_adv2
+    add  x19, x19, #1
+po_adv2:
+    b    po_loop
+po_done:
+    mov  x0, x19
+po_done2:
+    lea  x1, p_toki
+    str  x0, [x1]
+    pop  x19, x20, x21, x22, x23, x24, x25, x30
+    ret
+endfn
+
+; ---- num_value: x0 = num token text -> x0 = value (0x hex aware)
+fn num_value
+    push x4, x30
+    mov  x4, x0
+    ldrb w2, [x4]
+    cmp  w2, #48
+    b.ne nv_dec
+    ldrb w2, [x4, #1]
+    cmp  w2, #120
+    b.eq nv_hex
+nv_dec:
+    mov  x0, x4
+    call str_len
+    mov  x1, x0
+    mov  x0, x4
+    call dec_u32
+    pop  x4, x30
+    ret
+nv_hex:
+    mov  x0, x4
+    call str_len
+    mov  x1, x0
+    mov  x0, x4
+    call hex_u32
+    pop  x4, x30
+    ret
+endfn
+
+; ---- dec_u32_p: x0 = str ptr at digits -> x0 = value or -1 (no NUL need)
+fn dec_u32_p
+    push x4, x5
+    mov  x4, x0
+    mov  x2, #0
+d32p_loop:
+    ldrb w1, [x4]
+    cmp  w1, #48
+    b.lt d32p_done
+    cmp  w1, #57
+    b.gt d32p_done
+    sub  w1, w1, #48
+    mov  x5, #10
+    mul  x2, x2, x5
+    add  x2, x2, x1
+    add  x4, x4, #1
+    b    d32p_loop
+d32p_done:
+    mov  x0, x2
+    pop  x4, x5
+    ret
+endfn

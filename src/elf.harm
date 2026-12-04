@@ -1,0 +1,220 @@
+
+; ==================== ELF64 writer ====================
+; Produces the exact byte layout of the reference pipeline:
+;   ELF header (64) + phdr RX (56) + phdr RW (56)
+;   + text + pad + rodata + pad + data
+; The header+rodata segment is RX; the data segment is RW.
+
+.data
+elf_out: .zero 24
+
+; ---- write_elf64: x0 = output dynbuf head; reads entry_va + sections
+fn write_elf64
+    push x19, x20, x21, x22, x23, x24, x25, x26, x27, x28, x30
+    mov  x19, x0                  ; output dynbuf
+    ; e_ident: 16 bytes (magic + class/data/version + pad)
+    mov  x2, #0
+we_i:
+    lea  x1, elf_ident
+    add  x1, x1, x2
+    ldrb w3, [x1]
+    mov  x0, x19
+    mov  x1, w3
+    call buf_byte
+    add  x2, x2, #1
+    cmp  x2, #8
+    b.lt we_i
+    mov  x2, #0
+we_z:
+    mov  x0, x19
+    mov  x1, #0
+    call buf_byte
+    add  x2, x2, #1
+    cmp  x2, #8
+    b.lt we_z
+    ; e_type=2, e_machine=183, e_version=1
+    mov  x0, x19
+    mov  x1, #2
+    call buf_word
+    mov  x0, x19
+    mov  x1, #183
+    call buf_word
+    mov  x0, x19
+    mov  x1, #1
+    call buf_word
+    ; e_entry
+    lea  x0, entry_va
+    ldr  x1, [x0]
+    mov  x0, x19
+    call buf_qword
+    ; e_phoff = 64
+    mov  x0, x19
+    mov  x1, #64
+    call buf_qword
+    ; e_shoff = 0 (qword), e_flags = 0 (word)
+    mov  x0, x19
+    mov  x1, #0
+    call buf_qword
+    mov  x0, x19
+    mov  x1, #0
+    call buf_word
+    ; ehsize 64, phentsize 56, phnum 2, shentsize/shnum/shstrndx 0
+    mov  x0, x19
+    mov  x1, #64
+    call buf_word
+    mov  x0, x19
+    mov  x1, #56
+    call buf_word
+    mov  x0, x19
+    mov  x1, #2
+    call buf_word
+    mov  x0, x19
+    mov  x1, #0
+    call buf_word
+    mov  x0, x19
+    mov  x1, #0
+    call buf_word
+    mov  x0, x19
+    mov  x1, #0
+    call buf_word
+    mov  x0, x19
+    mov  x1, #0
+    call buf_word
+    ; ---- phdr 1: RX, offset 0, vaddr TEXT_VA, filesz = ro_off + ro_size
+    lea  x0, L_ro_off
+    ldr  x1, [x0]
+    lea  x0, sec_rodata
+    ldr  x0, [x0]
+    ldr  x0, [x0, #16]
+    add  x1, x1, x0
+    mov  x25, x1                  ; filesz
+    mov  x0, x19
+    mov  x1, #1
+    call buf_word
+    mov  x0, x19
+    mov  x1, #5
+    call buf_word
+    mov  x0, x19
+    mov  x1, #0
+    call buf_qword
+    mov  x0, #TEXT_VA
+    mov  x1, x0
+    mov  x0, x19
+    call buf_qword
+    mov  x0, #TEXT_VA
+    mov  x1, x0
+    mov  x0, x19
+    call buf_qword
+    mov  x0, x19
+    mov  x1, x25
+    call buf_qword
+    mov  x0, x19
+    mov  x1, x25
+    call buf_qword
+    mov  x0, x19
+    mov  x1, #0x1000
+    call buf_qword
+    ; ---- phdr 2: RW at data_off/data_va, filesz = data, memsz = data+bss
+    lea  x0, L_data_off
+    ldr  x22, [x0]
+    lea  x0, L_data_va
+    ldr  x23, [x0]
+    lea  x0, sec_data
+    ldr  x0, [x0]
+    ldr  x24, [x0, #16]           ; data size
+    lea  x0, sec_bss
+    ldr  x0, [x0]
+    ldr  x26, [x0, #16]           ; bss size
+    mov  x0, x19
+    mov  x1, #1
+    call buf_word
+    mov  x0, x19
+    mov  x1, #6
+    call buf_word
+    mov  x0, x19
+    mov  x1, x22
+    call buf_qword
+    mov  x0, x19
+    mov  x1, x23
+    call buf_qword
+    mov  x0, x19
+    mov  x1, x23
+    call buf_qword
+    mov  x0, x19
+    mov  x1, x24
+    call buf_qword
+    add  x1, x24, x26
+    mov  x0, x19
+    call buf_qword
+    mov  x0, x19
+    mov  x1, #0x1000
+    call buf_qword
+    ; ---- payload: text
+    lea  x0, sec_text
+    ldr  x1, [x0, #8]
+    ldr  x2, [x0, #16]
+    mov  x0, x19
+    call buf_bytes
+    ; pad to ro_off
+we_pad1:
+    mov  x0, x19
+    ldr  x1, [x0, #16]
+    lea  x0, L_ro_off
+    ldr  x2, [x0]
+    cmp  x1, x2
+    b.ge we_ro
+    mov  x0, x19
+    mov  x1, #0
+    call buf_byte
+    b    we_pad1
+we_ro:
+    ; rodata
+    lea  x0, sec_rodata
+    ldr  x1, [x0, #8]
+    ldr  x2, [x0, #16]
+    mov  x0, x19
+    call buf_bytes
+    ; pad to data_off
+we_pad2:
+    mov  x0, x19
+    ldr  x1, [x0, #16]
+    lea  x0, L_data_off
+    ldr  x2, [x0]
+    cmp  x1, x2
+    b.ge we_data
+    mov  x0, x19
+    mov  x1, #0
+    call buf_byte
+    b    we_pad2
+we_data:
+    lea  x0, sec_data
+    ldr  x1, [x0, #8]
+    ldr  x2, [x0, #16]
+    mov  x0, x19
+    call buf_bytes
+    pop  x19, x20, x21, x22, x23, x24, x25, x26, x27, x28, x30
+    ret
+endfn
+
+.data
+elf_ident:
+    .byte 0x7f, 0x45, 0x4c, 0x46, 0x02, 0x01, 0x01, 0x00
+
+; ---- buf_qword: x0 = dynbuf, x1 = 64-bit value
+fn buf_qword
+    push x19, x20, x30
+    mov  x19, x0
+    mov  x20, x1
+    mov  x2, #8
+wq_loop:
+    mov  x0, x19
+    mov  x1, x20
+    and  x1, x1, #255
+    call buf_byte
+    lsr  x20, x20, #8
+    sub  x2, x2, #1
+    cmp  x2, #0
+    b.ne wq_loop
+    pop  x19, x20, x30
+    ret
+endfn

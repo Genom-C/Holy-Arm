@@ -1,0 +1,329 @@
+; harc/parse -- sections, symbol tables, fixups and emit helpers of
+; the self-hosted Holy Arm assembler.
+;
+; Symbol packing (one map serves labels and constants):
+;   label:   0x2000000000000000 | (sec << 59) | offset
+;   const:   0x6000000000000000 | (value  & 0x07FFFFFFFFFFFFFF)
+; The tag lives in the top three bits: 1 = label, 3 = const.
+;
+; Fixup record: 40 bytes
+;   sec@0  off@8  kind@16  target-name-ptr@24  addend@32
+;
+; Macro record: 40 bytes in the macro dynbuf
+;   name@0  params-ptr@8  nparams@16  body-ptr@24  body-len@32
+
+.const SEC_TEXT, 0
+.const SEC_RODATA, 1
+.const SEC_DATA, 2
+.const SEC_BSS, 3
+
+.const FX_BR26, 1
+.const FX_BR19, 2
+.const FX_BR14, 3
+.const FX_ADRP, 4
+.const FX_ADD12, 5
+.const FX_ABS64, 6
+.const FX_ABS32, 7
+
+.const LAB_TAG, 0x2000000000000000
+.const CON_TAG, 0x6000000000000000
+.const SYM_MASK, 0x07FFFFFFFFFFFFFF
+
+.data
+p_width:   .quad 0
+p_cursec:  .quad 0
+p_entry:   .quad 0
+p_toks:    .quad 0
+p_tokn:    .quad 0
+p_toki:    .quad 0
+p_fn:      .quad 0
+p_errs:    .quad 0
+p_labels:  .zero 24
+p_fixups:  .zero 24
+p_macros:  .zero 24
+sec_text:  .zero 24
+sec_rodata:.zero 24
+sec_data:  .zero 24
+sec_bss:   .zero 24
+
+; ---- tag_of: x0 = stored value -> x0 = 1 label / 3 const
+fn tag_of
+    lsr  x0, x0, #61
+    ret
+endfn
+
+; ---- parse_init: build section buffers, label map, fixup + macro bufs
+fn parse_init
+    push x19, x20, x30
+    lea  x19, sec_text
+    mov  x20, #4
+pi_loop:
+    cmp  x20, #0
+    b.eq pi_maps
+    mov  x0, x19
+    call buf_init
+    add  x19, x19, #24
+    sub  x20, x20, #1
+    b    pi_loop
+pi_maps:
+    call map_init
+    lea  x0, p_labels
+    call buf_init
+    lea  x0, p_fixups
+    call buf_init
+    lea  x0, p_macros
+    call buf_init
+    mov  x1, #SEC_TEXT
+    lea  x2, p_cursec
+    str  x1, [x2]
+    pop  x19, x20, x30
+    ret
+endfn
+
+; ---- sec_get: x0 = section id -> x0 = dynbuf head ADDRESS
+; (the heads live in .data; the address itself is the dynbuf handle)
+fn sec_get
+    push x19
+    mov  x19, x0
+    cmp  x19, #SEC_RODATA
+    b.eq sg_ro
+    cmp  x19, #SEC_DATA
+    b.eq sg_da
+    cmp  x19, #SEC_BSS
+    b.eq sg_bs
+    lea  x0, sec_text
+    b    sg_out
+sg_ro:
+    lea  x0, sec_rodata
+    b    sg_out
+sg_da:
+    lea  x0, sec_data
+    b    sg_out
+sg_bs:
+    lea  x0, sec_bss
+sg_out:
+    pop  x19
+    ret
+endfn
+
+; ---- label_bind: x0 = name, x1 = sec, x2 = offset
+fn label_bind
+    push x19, x20, x21, x22, x30
+    mov  x19, x0
+    mov  x20, x1
+    mov  x21, x2
+    mov  x0, x19
+    call map_get
+    cmp  x0, #0
+    b.eq lb_new
+    ; redefinition: report and keep the first binding
+    lea  x0, msg_redef
+    mov  x1, #0
+    mov  x2, x19
+    call emit_diag
+    mov  x0, x19
+    call map_get
+    pop  x19, x20, x21, x22, x30
+    ret
+lb_new:
+    mov  x22, #LAB_TAG
+    lsl  x20, x20, #59
+    orr  x22, x22, x20
+    orr  x22, x22, x21
+    mov  x0, x19
+    mov  x1, x22
+    call map_put
+    ; _start remembered for the entry point
+    mov  x0, x19
+    lea  x1, nm_start
+    call str_eq
+    cmp  x0, #1
+    b.ne lb_done
+    lea  x1, p_entry
+    mov  x2, #1
+    str  x2, [x1]
+lb_done:
+    pop  x19, x20, x21, x22, x30
+    ret
+endfn
+
+.data
+msg_redef: .asciz "label redefined"
+nm_start:  .asciz "_start"
+
+; ---- label_lookup: x0 = name -> x0 = stored (tagged) or 0
+fn label_lookup
+    push x30
+    call sym_value
+    cmp  x1, #1
+    b.eq lo_lab
+    cmp  x1, #3
+    b.eq lo_con
+    mov  x0, #0
+    pop  x30
+    ret
+lo_lab:
+    orr  x0, x0, #0x2000000000000000
+    pop  x30
+    ret
+lo_con:
+    orr  x0, x0, #0x6000000000000000
+    pop  x30
+    ret
+endfn
+
+; ---- const_bind: x0 = name, x1 = value (tagged const)
+fn const_bind
+    push x19, x20, x30
+    mov  x19, x0
+    mov  x20, x1
+    mov  x0, x19
+    call map_get
+    cmp  x0, #0
+    b.eq cb_new
+    lea  x0, msg_redef
+    mov  x1, #0
+    mov  x2, x19
+    call emit_diag
+    pop  x19, x20, x30
+    ret
+cb_new:
+    mov  x0, x19
+    mov  x1, x20
+    call map_put
+    pop  x19, x20, x30
+    ret
+endfn
+
+; ---- sym_value: x0 = name -> x0 = raw value (label offset / const
+; value), x1 = 1 label / 3 const / 0 missing, x2 = section (labels)
+fn sym_value
+    push x19, x20, x30
+    mov  x19, x0
+    mov  x0, x19
+    call map_get
+    cmp  x0, #0
+    b.eq sv_miss
+    ldr  x20, [x0, #8]
+    mov  x1, x20
+    lsr  x1, x1, #61
+    lsr  x2, x20, #59
+    and  x2, x2, #3
+    mov  x3, #SYM_MASK
+    and  x0, x20, x3
+    pop  x19, x20, x30
+    ret
+sv_miss:
+    mov  x0, #0
+    mov  x1, #0
+    mov  x2, #0
+    pop  x19, x20, x30
+    ret
+endfn
+
+; ---- fix_add: x0 = sec, x1 = off, x2 = kind, x3 = name, x4 = addend
+fn fix_add
+    push x19, x20, x21, x22, x23, x24, x30
+    mov  x19, x0
+    mov  x20, x1
+    mov  x21, x2
+    mov  x22, x3
+    mov  x23, x4
+    lea  x0, p_fixups
+    mov  x1, #40
+    call buf_need
+    lea  x0, p_fixups
+    ldr  x1, [x0, #8]
+    ldr  x2, [x0, #16]
+    add  x1, x1, x2
+    str  x19, [x1]
+    str  x20, [x1, #8]
+    str  x21, [x1, #16]
+    str  x22, [x1, #24]
+    str  x23, [x1, #32]
+    ldr  x2, [x0, #16]
+    add  x2, x2, #40
+    str  x2, [x0, #16]
+    pop  x19, x20, x21, x22, x23, x24, x30
+    ret
+endfn
+
+; ---- cur_off: -> x0 = current section offset
+fn cur_off
+    push x30
+    lea  x0, p_cursec
+    ldr  x0, [x0]
+    call sec_get
+    ldr  x0, [x0, #16]
+    pop  x30
+    ret
+endfn
+
+; ---- emit_byte: x0 = byte into the current section
+fn emit_byte
+    push x19, x30
+    mov  x19, x0
+    lea  x0, p_cursec
+    ldr  x0, [x0]
+    call sec_get
+    mov  x1, x19
+    call buf_byte
+    pop  x19, x30
+    ret
+endfn
+
+; ---- emit_word32: x0 = 32-bit word into the current section
+fn emit_word32
+    push x19, x30
+    mov  x19, x0
+    lea  x0, p_cursec
+    ldr  x0, [x0]
+    call sec_get
+    mov  x1, x19
+    call buf_word
+    pop  x19, x30
+    ret
+endfn
+
+; ---- emit_bytes: x0 = ptr, x1 = length into the current section
+fn emit_bytes
+    push x19, x20, x30
+    mov  x19, x0
+    mov  x20, x1
+    lea  x0, p_cursec
+    ldr  x0, [x0]
+    call sec_get
+    mov  x1, x19
+    mov  x2, x20
+    call buf_bytes
+    pop  x19, x20, x30
+    ret
+endfn
+
+; ---- macro_find: x0 = name -> x0 = record ptr or 0
+fn macro_find
+    push x19, x20, x21, x22, x30
+    mov  x19, x0
+    lea  x20, p_macros
+    ldr  x20, [x20]
+    ldr  x21, [x20, #16]         ; count
+    ldr  x22, [x20, #8]          ; data ptr
+    mov  x0, #0
+mf_loop:
+    cmp  x21, #0
+    b.eq mf_out
+    mov  x0, x19
+    mov  x1, x22
+    call str_eq
+    cmp  x0, #1
+    b.eq mf_hit
+    add  x22, x22, #40
+    sub  x21, x21, #1
+    mov  x0, #0
+    b    mf_loop
+mf_hit:
+    mov  x0, x22
+mf_out:
+    pop  x19, x20, x21, x22, x30
+    ret
+endfn

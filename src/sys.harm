@@ -215,3 +215,25 @@ sys_unlink_ok:
     mov  x0, #0
     ret
 endfn
+
+; ---- sys_open_wr: x0 = path -> x0 = fd (O_WRONLY|O_CREAT|O_TRUNC, 0644)
+.const O_WRFLAGS, 0x241
+fn sys_open_wr
+.if64
+    mov  x3, #0x180             ; 0600
+    mov  x2, #O_WRFLAGS
+    mov  x12, x0
+    mov  x0, #-100
+    mov  x1, x12
+    sys  #SC_openat_a64
+.else
+    mov  x2, #0x180
+    mov  x1, #O_WRFLAGS
+    sys  #SC_open_a32
+.endc
+    cmp  x0, #0
+    b.gt ow_ok
+    mov  x0, #0
+ow_ok:
+    ret
+endfn

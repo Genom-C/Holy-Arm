@@ -1,0 +1,272 @@
+
+; ==================== linker ====================
+; Memory layout and fixup resolution. Mirrors the reference pipeline
+; byte-for-byte (milestone M2 requires identical output).
+
+.const TEXT_VA, 0x400000
+.const HDR64, 176
+
+.data
+L_text_off: .quad 0
+L_text_va:  .quad 0
+L_ro_off:   .quad 0
+L_ro_va:    .quad 0
+L_data_off: .quad 0
+L_data_va:  .quad 0
+L_bss_va:   .quad 0
+entry_va:   .quad 0
+
+; ---- page_up: x0 -> x0 rounded up to 4096
+fn page_up
+    add  x0, x0, #0xFFF
+    and  x0, x0, #0xFFFFF000
+    ret
+endfn
+
+; ---- do_layout: pad rodata to 16, compute all addresses
+fn do_layout
+    push x19, x20, x21, x30
+    ; pad rodata to 16
+    lea  x0, sec_rodata
+    ldr  x19, [x0]
+    ldr  x20, [x19, #16]
+rl_pad:
+    and  x1, x20, #15
+    cmp  x1, #0
+    b.eq rl_pad_done
+    mov  x0, x19
+    mov  x1, #0
+    call buf_byte
+    add  x20, x20, #1
+    b    rl_pad
+rl_pad_done:
+    mov  x0, #HDR64
+    lea  x1, L_text_off
+    str  x0, [x1]
+    lea  x0, sec_text
+    ldr  x0, [x0]
+    ldr  x0, [x0, #16]
+    add  x0, x0, #HDR64
+    add  x0, x0, #15
+    and  x21, x0, #0xFFFFFFF0
+    lea  x1, L_ro_off
+    str  x21, [x1]
+    mov  x0, #TEXT_VA
+    add  x1, x0, #HDR64
+    lea  x2, L_text_va
+    str  x1, [x2]
+    add  x0, x0, x21
+    lea  x1, L_ro_va
+    str  x0, [x1]
+    lea  x0, sec_rodata
+    ldr  x0, [x0]
+    ldr  x0, [x0, #16]
+    add  x0, x21, x0
+    call page_up
+    lea  x1, L_data_off
+    str  x0, [x1]
+    mov  x21, x0
+    mov  x0, #TEXT_VA
+    add  x0, x0, x21
+    lea  x1, L_data_va
+    str  x0, [x1]
+    lea  x0, sec_data
+    ldr  x0, [x0]
+    ldr  x0, [x0, #16]
+    lea  x1, L_data_va
+    ldr  x2, [x1]
+    add  x0, x2, x0
+    lea  x1, L_bss_va
+    str  x0, [x1]
+    pop  x19, x20, x21, x30
+    ret
+endfn
+
+; ---- sec_va: x0 = section id -> x0 = virtual address
+fn sec_va
+    push x30
+    cmp  x0, #SEC_RODATA
+    b.eq sv_ro
+    cmp  x0, #SEC_DATA
+    b.eq sv_da
+    cmp  x0, #SEC_BSS
+    b.eq sv_bs
+    lea  x0, L_text_va
+    ldr  x0, [x0]
+    pop  x30
+    ret
+sv_ro:
+    lea  x0, L_ro_va
+    ldr  x0, [x0]
+    pop  x30
+    ret
+sv_da:
+    lea  x0, L_data_va
+    ldr  x0, [x0]
+    pop  x30
+    ret
+sv_bs:
+    lea  x0, L_bss_va
+    ldr  x0, [x0]
+    pop  x30
+    ret
+endfn
+
+; ---- resolve: entry + every recorded fixup
+fn resolve
+    push x19, x20, x21, x22, x23, x24, x25, x26, x27, x28, x30
+    call do_layout
+    ; entry
+    mov  x0, #SEC_TEXT
+    call sec_va
+    lea  x1, entry_va
+    str  x0, [x1]
+    lea  x0, p_entry
+    ldr  x0, [x0]
+    cmp  x0, #1
+    b.ne rs_fixups
+    lea  x0, nm_start
+    call sym_value
+    cmp  x1, #1
+    b.ne rs_fixups
+    mov  x0, #SEC_TEXT
+    call sec_va
+    add  x0, x0, x1
+    lea  x1, entry_va
+    str  x0, [x1]
+rs_fixups:
+    lea  x0, p_fixups
+    ldr  x19, [x0, #16]          ; bytes
+    mov  x1, #40
+    udiv x19, x19, x1            ; count
+    ldr  x20, [x0, #8]           ; data
+    mov  x21, #0
+rs_loop:
+    cmp  x21, x19
+    b.ge rs_done
+    lsl  x22, x21, #5
+    lsl  x22, x22, #1
+    add  x23, x20, x22           ; fixup record
+    ldr  x24, [x23]              ; sec
+    ldr  x25, [x23, #8]          ; off
+    ldr  x26, [x23, #16]         ; kind
+    ldr  x27, [x23, #24]         ; target name
+    ; tva = sec_va[tsec] + toff
+    mov  x0, x27
+    call sym_value
+    cmp  x1, #1
+    b.eq rs_have
+    mov  x0, x27
+    call emit_diag
+    lea  x0, msg_undefsym
+    mov  x1, x27
+    call err_here2
+    b    rs_next
+rs_have:
+    mov  x28, x0                 ; target offset
+    mov  x0, x2                  ; TARGET section (not the fixup's)
+    call sec_va
+    add  x28, x0, x28            ; tva
+    ; pc = sec_va[sec] + off
+    ldr  x0, [x23]
+    call sec_va
+    add  x25, x0, x25            ; pc
+    ; buf ptr for read-modify-write
+    ldr  x0, [x23]
+    call sec_get
+    ldr  x22, [x0, #8]           ; section data ptr
+    ; dispatch by kind
+    cmp  x26, #FX_BR26
+    b.eq fk_br26
+    cmp  x26, #FX_BR19
+    b.eq fk_br19
+    cmp  x26, #FX_BR14
+    b.eq fk_br14
+    cmp  x26, #FX_ADRP
+    b.eq fk_adrp
+    cmp  x26, #FX_ADD12
+    b.eq fk_add12
+    cmp  x26, #FX_ABS64
+    b.eq fk_abs64
+    cmp  x26, #FX_ABS32
+    b.eq fk_abs32
+    b    rs_next
+fk_br26:
+    sub  x1, x28, x25
+    asr  x1, x1, #2
+    ldr  w2, [x22, x25]
+    mov  x3, #0x3FFFFFF
+    bic  x2, x2, x3
+    and  x1, x1, x3
+    orr  x2, x2, x1
+    str  w2, [x22, x25]
+    b    rs_next
+fk_br19:
+    sub  x1, x28, x25
+    asr  x1, x1, #2
+    and  x1, x1, #0x7FFFF
+    lsl  x1, x1, #5
+    ldr  w2, [x22, x25]
+    orr  x2, x2, x1
+    str  w2, [x22, x25]
+    b    rs_next
+fk_br14:
+    sub  x1, x28, x25
+    asr  x1, x1, #2
+    and  x1, x1, #0x3FFF
+    lsl  x1, x1, #5
+    ldr  w2, [x22, x25]
+    orr  x2, x2, x1
+    str  w2, [x22, x25]
+    b    rs_next
+fk_adrp:
+    lsr  x1, x28, #12
+    lsr  x2, x25, #12
+    sub  x1, x1, x2
+    and  x3, x1, #3
+    lsl  x3, x3, #29
+    lsr  x1, x1, #2
+    and  x1, x1, #0x7FFFF
+    lsl  x1, x1, #5
+    orr  x3, x3, x1
+    ldr  w2, [x22, x25]
+    orr  x2, x2, x3
+    str  w2, [x22, x25]
+    b    rs_next
+fk_add12:
+    and  x1, x28, #0xFFF
+    lsl  x1, x1, #10
+    ldr  w2, [x22, x25]
+    orr  x2, x2, x1
+    str  w2, [x22, x25]
+    b    rs_next
+fk_abs64:
+    str  x28, [x22, x25]
+    b    rs_next
+fk_abs32:
+    and  x28, x28, #0xFFFFFFFF
+    str  w28, [x22, x25]
+rs_next:
+    add  x21, x21, #1
+    b    rs_loop
+rs_done:
+    pop  x19, x20, x21, x22, x23, x24, x25, x26, x27, x28, x30
+    ret
+endfn
+
+.data
+msg_undefsym: .asciz "undefined symbol "
+
+; err_here2: x0 unused, x1 = name -> diagnostic
+fn err_here2
+    push x19, x20, x30
+    mov  x19, x1
+    lea  x0, src_path
+    ldr  x0, [x0]
+    lea  x1, cur_line
+    ldr  x1, [x1]
+    mov  x2, x19
+    call emit_diag
+    pop  x19, x20, x30
+    ret
+endfn

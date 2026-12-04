@@ -1,0 +1,994 @@
+
+; ==================== statement loop ====================
+; Frames allow macro bodies to nest. Frame record: toks@0 end@8 cur@16.
+; Conditional stack record (8 bytes): bit0 taking, bit1 else-done.
+
+.data
+p_frames: .zero 24
+p_conds:  .zero 24
+p_ifact:  .quad 0
+p_ifdep:  .quad 0
+
+; ---- active_now: -> x0 = 1 when emitting is allowed
+fn active_now
+    lea  x0, p_ifact
+    ldr  x0, [x0]
+    lea  x1, p_ifdep
+    ldr  x1, [x1]
+    cmp  x0, x1
+    b.eq an_yes
+    mov  x0, #0
+    ret
+an_yes:
+    mov  x0, #1
+    ret
+endfn
+
+; ---- stmt_loop: assembles the global token array (and macro frames)
+fn stmt_loop
+    push x19, x20, x21, x22, x23, x24, x25, x26, x27, x28, x30
+    lea  x0, p_frames
+    call buf_init
+    lea  x0, p_conds
+    call buf_init
+    mov  x1, #0
+    lea  x2, p_ifact
+    str  x1, [x2]
+    lea  x2, p_ifdep
+    str  x1, [x2]
+    ; push the base frame
+    lea  x0, p_frames
+    mov  x1, #24
+    call buf_need
+    lea  x0, p_frames
+    ldr  x1, [x0, #8]
+    lea  x2, p_toks
+    ldr  x3, [x2]
+    str  x3, [x1]
+    lea  x2, p_tokn
+    ldr  x3, [x2]
+    str  x3, [x1, #8]
+    mov  x3, #0
+    str  x3, [x1, #16]
+sl_top:
+    ; reload the top frame
+    lea  x0, p_frames
+    ldr  x19, [x0, #16]          ; bytes used
+    cmp  x19, #0
+    b.eq sl_done
+    ldr  x20, [x0, #8]           ; frames data
+    sub  x21, x19, #24
+    add  x20, x20, x21           ; top record
+    ldr  x22, [x20]              ; toks
+    ldr  x23, [x20, #8]          ; end
+    ldr  x24, [x20, #16]         ; cur
+sl_loop:
+    cmp  x24, x23
+    b.ge sl_pop
+    mov  x1, #24
+    mul  x25, x24, x1
+    add  x25, x22, x25           ; token record
+    ldr  w3, [x25]               ; kind
+    ldr  w4, [x25, #4]           ; line
+    ldr  x5, [x25, #8]           ; val
+    lea  x1, cur_line
+    mov  x2, x4
+    str  x2, [x1]
+    cmp  w3, #TK_NL
+    b.ne sl_eof
+    add  x24, x24, #1
+    str  x24, [x20, #16]
+    b    sl_loop
+sl_eof:
+    cmp  w3, #TK_EOF
+    b.ne sl_id
+    b    sl_pop
+sl_id:
+    cmp  w3, #TK_ID
+    b.ne sl_label
+    ; ---- conditional assembly
+    mov  x0, x5
+    lea  x1, kw_if64
+    call str_eq
+    cmp  x0, #1
+    b.ne sl_else
+    lea  x0, p_conds
+    mov  x1, #8
+    call buf_need
+    call active_now
+    cmp  x0, #1
+    b.ne if_dead
+    lea  x0, p_width
+    ldr  x0, [x0]
+    cmp  x0, #64
+    b.ne if_dead
+    mov  x3, #1
+    b    if_push
+if_dead:
+    mov  x3, #0
+if_push:
+    lea  x0, p_conds
+    ldr  x1, [x0, #8]
+    ldr  x2, [x0, #16]
+    add  x1, x1, x2
+    str  w3, [x1]
+    ldr  x2, [x0, #16]
+    add  x2, x2, #8
+    str  x2, [x0, #16]
+    lea  x0, p_ifdep
+    ldr  x1, [x0]
+    add  x1, x1, #1
+    str  x1, [x0]
+    call active_now
+    cmp  x0, #1
+    b.ne if_act0
+    lea  x0, p_ifact
+    ldr  x1, [x0]
+    add  x1, x1, #1
+    str  x1, [x0]
+if_act0:
+    add  x24, x24, #1
+    str  x24, [x20, #16]
+    b    sl_loop
+sl_else:
+    mov  x0, x5
+    lea  x1, kw_else
+    call str_eq
+    cmp  x0, #1
+    b.ne sl_endc
+    lea  x0, p_conds
+    ldr  x21, [x0, #16]
+    ldr  x1, [x0, #8]
+    sub  x21, x21, #8
+    add  x1, x1, x21
+    ldr  w3, [x1]                ; top state
+    and  x4, x3, #1              ; taking
+    cmp  x4, #1
+    b.ne el_was_dead
+    ; was taking: flip to dead, mark done
+    mov  x3, #2
+    str  w3, [x1]
+    lea  x0, p_ifact
+    ldr  x1, [x0]
+    sub  x1, x1, #1
+    str  x1, [x0]
+    b    el_adv
+el_was_dead:
+    and  x4, x3, #2
+    cmp  x4, #2
+    b.ne el_flip
+    b    el_adv
+el_flip:
+    call active_now
+    cmp  x0, #1
+    b.ne el_adv
+    mov  w3, #1
+    str  w3, [x1]
+    lea  x0, p_ifact
+    ldr  x1, [x0]
+    add  x1, x1, #1
+    str  x1, [x0]
+el_adv:
+    add  x24, x24, #1
+    str  x24, [x20, #16]
+    b    sl_top
+sl_endc:
+    mov  x0, x5
+    lea  x1, kw_endc
+    call str_eq
+    cmp  x0, #1
+    b.ne sl_macrodef
+    lea  x0, p_conds
+    ldr  x1, [x0, #16]
+    cmp  x1, #0
+    b.eq ec_adv
+    ldr  x1, [x0, #8]
+    ldr  x2, [x0, #16]
+    sub  x2, x2, #8
+    add  x1, x1, x2
+    ldr  w3, [x1]
+    and  x4, w3, #1
+    cmp  x4, #1
+    b.ne ec_pop
+    lea  x0, p_ifact
+    ldr  x1, [x0]
+    sub  x1, x1, #1
+    str  x1, [x0]
+ec_pop:
+    lea  x0, p_conds
+    ldr  x2, [x0, #16]
+    sub  x2, x2, #8
+    str  x2, [x0, #16]
+    lea  x0, p_ifdep
+    ldr  x1, [x0]
+    sub  x1, x1, #1
+    str  x1, [x0]
+ec_adv:
+    add  x24, x24, #1
+    str  x24, [x20, #16]
+    b    sl_loop
+sl_macrodef:
+    mov  x0, x5
+    lea  x1, kw_macro
+    call str_eq
+    cmp  x0, #1
+    b.ne sl_macrocall
+    add  x24, x24, #1            ; past .macro
+    ; name
+    mov  x1, #24
+    mul  x26, x24, x1
+    add  x26, x22, x26
+    ldr  x27, [x26, #8]          ; macro name
+    add  x24, x24, #1
+    ; params (comma-separated ids)
+    mov  x1, #0
+    lea  x0, md_params
+    call buf_need
+    mov  x1, #0
+    lea  x0, md_params
+    str  x1, [x0, #16]
+md_pl:
+    cmp  x24, x23
+    b.ge md_pdone
+    mov  x1, #24
+    mul  x26, x24, x1
+    add  x26, x22, x26
+    ldr  w3, [x26]
+    cmp  w3, #TK_ID
+    b.ne md_pdone
+    lea  x0, md_params
+    ldr  x5, [x26, #8]
+    mov  x1, x5
+    call buf_word
+    add  x24, x24, #1
+    ; optional comma
+    cmp  x24, x23
+    b.ge md_pdone
+    mov  x1, #24
+    mul  x26, x24, x1
+    add  x26, x22, x26
+    ldr  w3, [x26]
+    cmp  w3, #TK_PUNCT
+    b.ne md_pdone
+    ldr  x1, [x26, #8]
+    cmp  x1, #44
+    b.ne md_pdone
+    add  x24, x24, #1
+    b    md_pl
+md_pdone:
+    ; body until .endm (no nesting support needed for the toolchain)
+    lea  x0, md_body
+    call buf_need
+    lea  x0, md_body
+    mov  x1, #0
+    str  x1, [x0, #16]
+md_bodyl:
+    cmp  x24, x23
+    b.ge md_bdone
+    mov  x1, #24
+    mul  x26, x24, x1
+    add  x26, x22, x26
+    ldr  w3, [x26]
+    cmp  w3, #TK_ID
+    b.ne md_keep
+    ldr  x5, [x26, #8]
+    mov  x0, x5
+    lea  x1, kw_endm
+    call str_eq
+    cmp  x0, #1
+    b.eq md_bdone
+md_keep:
+    lea  x0, md_body
+    ldr  x5, [x26]               ; kind
+    mov  x1, x5
+    call buf_word
+    lea  x0, md_body
+    ldr  x5, [x26, #4]
+    mov  x1, x5
+    call buf_word
+    lea  x0, md_body
+    ldr  x5, [x26, #8]
+    mov  x1, x5
+    call buf_word
+    lea  x0, md_body
+    ldr  x5, [x26, #16]
+    mov  x1, x5
+    call buf_word
+    add  x24, x24, #1
+    b    md_bodyl
+md_bdone:
+    add  x24, x24, #1            ; past .endm
+    ; register the macro
+    lea  x0, p_macros
+    mov  x1, #40
+    call buf_need
+    lea  x0, md_params
+    ldr  x5, [x0, #16]
+    lea  x0, md_body
+    ldr  x6, [x0, #16]
+    lea  x0, p_macros
+    ldr  x1, [x0, #8]
+    ldr  x2, [x0, #16]
+    add  x1, x1, x2
+    str  x27, [x1]               ; name
+    lea  x5, md_params
+    ldr  x6, [x5, #8]
+    str  x6, [x1, #8]            ; params ptr
+    lea  x5, md_params
+    ldr  x6, [x5, #16]
+    asr  x6, x6, #2
+    str  x6, [x1, #16]           ; nparams
+    lea  x5, md_body
+    ldr  x6, [x5, #8]
+    str  x6, [x1, #24]           ; body ptr
+    lea  x5, md_body
+    ldr  x6, [x5, #16]
+    asr  x6, x6, #4
+    str  x6, [x1, #32]           ; body token count
+    lea  x0, p_macros
+    ldr  x2, [x0, #16]
+    add  x2, x2, #40
+    str  x2, [x0, #16]
+    str  x24, [x20, #16]
+    b    sl_top
+sl_macrocall:
+    mov  x0, x5
+    call macro_find
+    cmp  x0, #0
+    b.ne mc_do
+    mov  x0, #0
+    b    mc_after
+mc_do:
+    mov  x27, x0                 ; macro record
+    bl   macro_expand
+    ; expansion built a fresh token array in exp_toks; push a frame
+    lea  x0, p_frames
+    mov  x1, #24
+    call buf_need
+    lea  x0, p_frames
+    ldr  x1, [x0, #8]
+    ldr  x2, [x0, #16]
+    add  x1, x1, x2
+    lea  x3, exp_toks
+    ldr  x4, [x3, #8]
+    str  x4, [x1]                ; toks ptr
+    lea  x3, exp_toks
+    ldr  x4, [x3, #16]
+    str  x4, [x1, #8]            ; end (token count)
+    mov  x4, #0
+    str  x4, [x1, #16]           ; cur
+    lea  x0, p_frames
+    ldr  x2, [x0, #16]
+    add  x2, x2, #24
+    str  x2, [x0, #16]
+    b    sl_top
+mc_after:
+    b    sl_label
+sl_label:
+    ; label definition: ID ':' -- but only when the token after is punct 58
+    add  x26, x24, #1
+    cmp  x26, x23
+    b.ge sl_dircheck
+    mov  x1, #24
+    mul  x26, x26, x1
+    add  x26, x22, x26
+    ldr  w3, [x26]
+    cmp  w3, #TK_PUNCT
+    b.ne sl_dircheck
+    ldr  x1, [x26, #8]
+    cmp  x1, #58
+    b.ne sl_dircheck
+    call active_now
+    cmp  x0, #1
+    b.ne ld_skip
+    lea  x0, p_cursec
+    ldr  x1, [x0]
+    call cur_off
+    mov  x2, x0
+    mov  x0, x5
+    mov  x1, x1
+    call label_bind
+ld_skip:
+    add  x24, x24, #2
+    str  x24, [x20, #16]
+    b    sl_top
+sl_dircheck:
+    ; directives
+    mov  x0, x5
+    lea  x1, kw_const
+    call str_eq
+    cmp  x0, #1
+    b.eq d_const
+    mov  x0, x5
+    lea  x1, kw_data
+    call str_eq
+    cmp  x0, #1
+    b.eq d_data
+    mov  x0, x5
+    lea  x1, kw_text
+    call str_eq
+    cmp  x0, #1
+    b.eq d_text
+    mov  x0, x5
+    lea  x1, kw_quad
+    call str_eq
+    cmp  x0, #1
+    b.eq d_data_dir
+    mov  x0, x5
+    lea  x1, kw_word
+    call str_eq
+    cmp  x0, #1
+    b.eq d_data_dir
+    mov  x0, x5
+    lea  x1, kw_byte
+    call str_eq
+    cmp  x0, #1
+    b.eq d_data_dir
+    mov  x0, x5
+    lea  x1, kw_raw
+    call str_eq
+    cmp  x0, #1
+    b.eq d_data_dir
+    mov  x0, x5
+    lea  x1, kw_zero
+    call str_eq
+    cmp  x0, #1
+    b.eq d_zero
+    mov  x0, x5
+    lea  x1, kw_asciz
+    call str_eq
+    cmp  x0, #1
+    b.eq d_asciz
+    mov  x0, x5
+    lea  x1, kw_ascii
+    call str_eq
+    cmp  x0, #1
+    b.eq d_ascii
+    mov  x0, x5
+    lea  x1, kw_align
+    call str_eq
+    cmp  x0, #1
+    b.eq d_align
+    b    sl_stmt
+d_const:
+    call active_now
+    cmp  x0, #1
+    b.ne d_const_skip
+    ; .const NAME , value
+    add  x26, x24, #1
+    mov  x1, #24
+    mul  x26, x26, x1
+    add  x26, x22, x26
+    ldr  x27, [x26, #8]          ; name
+    add  x26, x24, #3
+    mov  x1, #24
+    mul  x26, x26, x1
+    add  x26, x22, x26
+    ldr  w3, [x26]
+    ldr  x0, [x26, #8]
+    cmp  w3, #TK_NUM
+    b.eq dc_num
+    ; const referencing an earlier symbol
+    mov  x19, x0
+    mov  x0, x19
+    call sym_value
+    mov  x1, x0
+    b    dc_store
+dc_num:
+    call num_value
+    mov  x1, x0
+dc_store:
+    mov  x0, x27
+    mov  x2, #CON_TAG
+    orr  x1, x1, x2
+    call const_bind
+d_const_skip:
+    add  x24, x24, #4
+    str  x24, [x20, #16]
+    b    sl_top
+d_data:
+    lea  x0, p_cursec
+    mov  x1, #SEC_DATA
+    str  x1, [x0]
+    add  x24, x24, #1
+    str  x24, [x20, #16]
+    b    sl_top
+d_text:
+    lea  x0, p_cursec
+    mov  x1, #SEC_TEXT
+    str  x1, [x0]
+    add  x24, x24, #1
+    str  x24, [x20, #16]
+    b    sl_top
+d_data_dir:
+    call active_now
+    cmp  x0, #1
+    b.ne dd_skip
+    mov  x19, x5                 ; directive name
+    bl   directive_vals
+    mov  x24, x0
+    str  x24, [x20, #16]
+    b    sl_top
+dd_skip:
+    ; still must consume the line
+dd_skip_loop:
+    add  x24, x24, #1
+    cmp  x24, x23
+    b.ge dd_skip_out
+    mov  x1, #24
+    mul  x26, x24, x1
+    add  x26, x22, x26
+    ldr  w3, [x26]
+    cmp  w3, #TK_NL
+    b.eq dd_skip_out
+    cmp  w3, #TK_EOF
+    b.ne dd_skip_loop
+dd_skip_out:
+    str  x24, [x20, #16]
+    b    sl_top
+d_zero:
+    call active_now
+    cmp  x0, #1
+    b.ne dzero_skip
+    add  x26, x24, #1
+    mov  x1, #24
+    mul  x26, x26, x1
+    add  x26, x22, x26
+    ldr  x0, [x26, #8]
+    call num_value
+    mov  x19, x0
+dz_loop:
+    cmp  x19, #0
+    b.le dz_done
+    mov  x0, #0
+    call emit_byte
+    sub  x19, x19, #1
+    b    dz_loop
+dz_done:
+dzero_skip:
+    add  x24, x24, #2
+    str  x24, [x20, #16]
+    b    sl_top
+d_asciz:
+    call active_now
+    cmp  x0, #1
+    b.ne das_skip
+    add  x26, x24, #1
+    mov  x1, #24
+    mul  x26, x26, x1
+    add  x26, x22, x26
+    ldr  x19, [x26, #8]          ; string ptr
+    mov  x0, x19
+    call str_len
+    mov  x26, x0
+    mov  x0, x19
+    mov  x1, x26
+    call emit_bytes
+    mov  x0, #0
+    call emit_byte
+das_skip:
+    add  x24, x24, #2
+    str  x24, [x20, #16]
+    b    sl_top
+d_ascii:
+    call active_now
+    cmp  x0, #1
+    b.ne das_skip2
+    add  x26, x24, #1
+    mov  x1, #24
+    mul  x26, x26, x1
+    add  x26, x22, x26
+    ldr  x19, [x26, #8]
+    mov  x0, x19
+    call str_len
+    mov  x26, x0
+    mov  x0, x19
+    mov  x1, x26
+    call emit_bytes
+das_skip2:
+    add  x24, x24, #2
+    str  x24, [x20, #16]
+    b    sl_top
+d_align:
+    call active_now
+    cmp  x0, #1
+    b.ne dal_skip
+    add  x26, x24, #1
+    mov  x1, #24
+    mul  x26, x26, x1
+    add  x26, x22, x26
+    ldr  x0, [x26, #8]
+    call num_value
+    mov  x19, x0                 ; alignment
+    call cur_off
+    mov  x26, x0
+    udiv x1, x26, x19
+    mul  x1, x1, x19
+    sub  x1, x26, x1
+    cmp  x1, #0
+    b.eq dal_done
+    sub  x1, x19, x1
+dal_pad:
+    cmp  x1, #0
+    b.le dal_done
+    mov  x0, #0
+    call emit_byte
+    sub  x1, x1, #1
+    b    dal_pad
+dal_done:
+dal_skip:
+    add  x24, x24, #2
+    str  x24, [x20, #16]
+    b    sl_top
+sl_stmt:
+    call active_now
+    cmp  x0, #1
+    b.ne st_skip
+    bl   dispatch64
+    mov  x24, x0
+    str  x24, [x20, #16]
+    b    sl_top
+st_skip:
+st_skip_loop:
+    add  x24, x24, #1
+    cmp  x24, x23
+    b.ge st_skip_out
+    mov  x1, #24
+    mul  x26, x24, x1
+    add  x26, x22, x26
+    ldr  w3, [x26]
+    cmp  w3, #TK_NL
+    b.eq st_skip_out
+    cmp  w3, #TK_EOF
+    b.ne st_skip_loop
+st_skip_out:
+    str  x24, [x20, #16]
+    b    sl_top
+sl_pop:
+    lea  x0, p_frames
+    ldr  x2, [x0, #16]
+    sub  x2, x2, #24
+    str  x2, [x0, #16]
+    b    sl_top
+sl_done:
+    pop  x19, x20, x21, x22, x23, x24, x25, x26, x27, x28, x30
+    ret
+endfn
+
+; ---- macro_expand: x27 = macro record; args read from the token stream
+; after the macro name; result token array in exp_toks.
+.data
+md_params: .zero 24
+md_body:   .zero 24
+exp_toks:  .zero 24
+exp_args:  .zero 24
+m_toki:    .quad 0
+
+fn macro_expand
+    push x19, x20, x21, x22, x23, x24, x25, x26, x28, x30
+    lea  x0, exp_toks
+    call buf_init
+    lea  x0, exp_args
+    call buf_init
+    lea  x19, p_toki
+    ldr  x19, [x19]
+    lea  x20, p_tokn
+    ldr  x20, [x20]
+    lea  x21, p_toks
+    ldr  x21, [x21]
+    mov  x22, #0
+me_args:
+    cmp  x19, x20
+    b.ge me_adone
+    mov  x1, #24
+    mul  x25, x19, x1
+    add  x25, x21, x25
+    ldr  w3, [x25]
+    cmp  w3, #TK_NL
+    b.eq me_adone
+    cmp  w3, #TK_EOF
+    b.eq me_adone
+    cmp  w3, #TK_PUNCT
+    b.ne me_at
+    ldr  x1, [x25, #8]
+    cmp  x1, #44
+    b.eq me_bnd
+me_at:
+    lea  x0, exp_args
+    ldr  x1, [x25]
+    call buf_word
+    lea  x0, exp_args
+    ldr  x1, [x25, #4]
+    call buf_word
+    lea  x0, exp_args
+    ldr  x1, [x25, #8]
+    call buf_word
+    lea  x0, exp_args
+    ldr  x1, [x25, #16]
+    call buf_word
+    add  x19, x19, #1
+    b    me_args
+me_bnd:
+    lea  x0, exp_args
+    mov  x1, #0
+    call buf_word
+    lea  x0, exp_args
+    mov  x1, #0
+    call buf_word
+    lea  x0, exp_args
+    mov  x1, #0
+    call buf_word
+    lea  x0, exp_args
+    mov  x1, #0
+    call buf_word
+    add  x19, x19, #1
+    b    me_args
+me_adone:
+    lea  x0, p_toki
+    str  x19, [x0]
+    ldr  x22, [x27, #8]          ; params ptr
+    ldr  x23, [x27, #16]         ; nparams
+    ldr  x24, [x27, #24]         ; body ptr
+    ldr  x25, [x27, #32]         ; body token count
+    mov  x26, #0
+me_body:
+    cmp  x26, x25
+    b.ge me_done
+    ldr  w3, [x24]
+    ldr  w4, [x24, #4]
+    ldr  x5, [x24, #8]
+    ldr  w6, [x24, #16]
+    cmp  w3, #TK_ID
+    b.ne me_emit
+    mov  x19, #0
+me_pf:
+    cmp  x19, x23
+    b.ge me_emit
+    lsl  x1, x19, #3
+    ldr  x1, [x22, x1]
+    mov  x0, x5
+    call str_eq
+    cmp  x0, #1
+    b.eq me_sub
+    add  x19, x19, #1
+    b    me_pf
+me_sub:
+    lea  x20, exp_args
+    ldr  x20, [x20, #16]
+    asr  x20, x20, #4            ; total arg tokens
+    lea  x28, exp_args
+    ldr  x28, [x28, #8]          ; arg data
+    mov  x12, #0                 ; boundaries seen
+    mov  x21, #0                 ; scan idx
+ms_f1:
+    cmp  x21, x20
+    b.ge ms_none
+    lsl  x2, x21, #4
+    add  x2, x28, x2
+    ldr  w2, [x2]
+    cmp  w2, #0
+    b.ne ms_found
+    add  x12, x12, #1
+    add  x21, x21, #1
+    b    ms_f1
+ms_found:
+    cmp  x12, x19
+    b.eq ms_copy
+    add  x21, x21, #1
+    b    ms_f1
+ms_copy:
+    cmp  x21, x20
+    b.ge ms_none
+    lsl  x2, x21, #4
+    add  x2, x28, x2
+    ldr  w2, [x2]
+    cmp  w2, #0
+    b.eq ms_none
+    ldr  w3, [x2]
+    ldr  w4, [x2, #4]
+    ldr  x5, [x2, #8]
+    ldr  w6, [x2, #12]
+    lea  x2, exp_toks
+    mov  x1, w3
+    call buf_word
+    lea  x2, exp_toks
+    mov  x1, w4
+    call buf_word
+    lea  x2, exp_toks
+    mov  x1, x5
+    call buf_word
+    lea  x2, exp_toks
+    mov  x1, w6
+    call buf_word
+    add  x21, x21, #1
+    b    ms_copy
+ms_none:
+    b    me_next
+me_emit:
+    lea  x2, exp_toks
+    mov  x1, w3
+    call buf_word
+    lea  x2, exp_toks
+    mov  x1, w4
+    call buf_word
+    lea  x2, exp_toks
+    mov  x1, x5
+    call buf_word
+    lea  x2, exp_toks
+    mov  x1, w6
+    call buf_word
+me_next:
+    add  x26, x26, #1
+    add  x24, x24, #24
+    b    me_body
+me_done:
+    pop  x19, x20, x21, x22, x23, x24, x25, x26, x28, x30
+    ret
+endfn
+
+; ---- directive_vals: x19 = name ptr; consumes tokens from the global
+; cursor; emits into the current section; returns the new cursor.
+; Handles .quad/.word/.byte/.raw (comma-separated values with label refs).
+fn directive_vals
+    push x19, x20, x21, x22, x23, x24, x25, x30
+    mov  x25, #8                 ; step (quad)
+    mov  x0, x19
+    lea  x1, kw_word
+    call str_eq
+    cmp  x0, #1
+    b.ne dirv_chk1
+    mov  x25, #4
+dirv_chk1:
+    mov  x0, x19
+    lea  x1, kw_byte
+    call str_eq
+    cmp  x0, #1
+    b.ne dirv_chk2
+    mov  x25, #1
+dirv_chk2:
+    mov  x0, x19
+    lea  x1, kw_raw
+    call str_eq
+    cmp  x0, #1
+    b.ne dirv_chk3
+    mov  x25, #4
+dirv_chk3:
+    lea  x0, p_toki
+    ldr  x19, [x0]
+    lea  x20, p_tokn
+    ldr  x20, [x20]
+    lea  x21, p_toks
+    ldr  x21, [x21]
+dirv_loop:
+    cmp  x19, x20
+    b.ge dirv_done
+    mov  x1, #24
+    mul  x23, x19, x1
+    add  x23, x21, x23
+    ldr  w3, [x23]
+    cmp  w3, #TK_NL
+    b.eq dirv_done
+    cmp  w3, #TK_EOF
+    b.eq dirv_done
+    cmp  w3, #TK_PUNCT
+    b.ne dirv_val
+    ldr  x1, [x23, #8]
+    cmp  x1, #44
+    b.eq dirv_adv
+    cmp  x1, #45
+    b.eq dirv_neg
+    b    dirv_adv
+dirv_neg:
+    add  x19, x19, #1
+    cmp  x19, x20
+    b.ge dirv_done
+    mov  x1, #24
+    mul  x23, x19, x1
+    add  x23, x21, x23
+    ldr  w3, [x23]
+    cmp  w3, #TK_NUM
+    b.ne dirv_adv
+    ldr  x0, [x23, #8]
+    call num_value
+    mov  x1, #0
+    sub  x1, x1, x0
+    b    dirv_emit
+dirv_val:
+    cmp  w3, #TK_NUM
+    b.ne dirv_label
+    ldr  x0, [x23, #8]
+    call num_value
+    mov  x1, x0
+    b    dirv_emit
+dirv_label:
+    cmp  w3, #TK_ID
+    b.ne dirv_adv
+    ldr  x19, [x23, #8]
+    mov  x0, x19
+    call sym_value
+    cmp  x1, #1
+    b.ne dirv_fixup
+    mov  x1, x0                  ; known label: absolute offset
+    mov  x0, #0
+    b    dirv_emit2
+dirv_fixup:
+    ; forward reference: fixup at the current offset
+    lea  x0, p_cursec
+    ldr  x0, [x0]
+    call cur_off
+    mov  x26, x0
+    lea  x0, p_cursec
+    ldr  x0, [x0]
+    mov  x1, x26
+    mov  x2, #FX_ABS64
+    cmp  x25, #8
+    b.eq dirv_fx1
+    mov  x2, #FX_ABS32
+dirv_fx1:
+    ldr  x3, [x23, #8]
+    mov  x4, #0
+    call fix_add
+    mov  x1, #0
+dirv_emit:
+dirv_emit2:
+    cmp  x25, #8
+    b.eq dirv_q
+    cmp  x25, #4
+    b.eq dirv_w
+    mov  x0, x1
+    call emit_byte
+    b    dirv_adv
+dirv_q:
+    mov  x0, x1
+    call emit_qword
+    b    dirv_adv
+dirv_w:
+    mov  x0, x1
+    call emit_word32
+dirv_adv:
+    add  x19, x19, #1
+    b    dirv_loop
+dirv_done:
+    lea  x0, p_toki
+    str  x19, [x0]
+    mov  x0, x19
+    pop  x19, x20, x21, x22, x23, x24, x25, x30
+    ret
+endfn
+
+; ---- emit_qword: x0 = 64-bit value, little endian, current section
+fn emit_qword
+    push x19, x20, x30
+    mov  x19, x0
+    mov  x20, #8
+eq_loop:
+    cmp  x20, #0
+    b.eq eq_done
+    mov  x0, x19
+    and  x0, x0, #255
+    call emit_byte
+    lsr  x19, x19, #8
+    sub  x20, x20, #1
+    b    eq_loop
+eq_done:
+    pop  x19, x20, x30
+    ret
+endfn
+
+.data
+kw_if64:  .asciz ".if64"
+kw_else:  .asciz ".else"
+kw_endc:  .asciz ".endc"
+kw_macro: .asciz ".macro"
+kw_endm:  .asciz ".endm"
+kw_const: .asciz ".const"
+kw_data:  .asciz ".data"
+kw_text:  .asciz ".text"
+kw_quad:  .asciz ".quad"
+kw_word:  .asciz ".word"
+kw_byte:  .asciz ".byte"
+kw_raw:   .asciz ".raw"
+kw_zero:  .asciz ".zero"
+kw_asciz: .asciz ".asciz"
+kw_ascii: .asciz ".ascii"
+kw_align: .asciz ".align"
