@@ -30,14 +30,23 @@ the kernel syscall ABI.
   aliases), divides, multiply-accumulate, conditional select
   (csel/csinc/csinv/csneg), the branch set (b/bl/b.cond/cbz/cbnz/tbz/
   tbnz/br/blr/ret), load/store (scaled and unscaled immediate,
-  register offset, pre/post-index), load/store pair, system registers
-  (MSR/MRS over a lookup table), barriers and cache operations. Scalar
-  FP follows ISO/IEC 60559:2020 through the ARM FPCR/FPSR model.
-  Every encoding was checked against an independent assembler oracle:
-  204/204 A64 forms and 62/62 A32 forms match exactly. Instructions
-  outside the builder table remain reachable through `.raw`.
-  The golden self-check runs as a Holy Arm program:
-  tests/encoder.harm (expected exit 9, zero failures).
+  register offset, pre/post-index), load/store pair, exclusive and
+  LSE atomics (ldadd/ldclr/ldeor/ldset/ldsmax/ldsmin/ldumax/ldumin/
+  swp/cas), system registers (MSR/MRS over a lookup table), barriers
+  (DMB/DSB/ISB with the full option table) and cache operations
+  (IC IALLU/IC IVAU, DC ZVA/CVAC/CIVAC/CVAU). Scalar FP follows
+  ISO/IEC 60559:2020 through the ARM FPCR/FPSR model.
+  Every encoding is differential-tested against an independent
+  assembler oracle: 204/204 A64 golden forms, 62/62 A32 golden
+  forms, and the self-hosted differential suite (tests/encoder64.harm)
+  -- 160 builder cases plus 18 deterministic move-immediate
+  sequences including the bitmask-immediate inverse of
+  DecodeBitMasks -- all executing as real AArch64 machine code,
+  all byte-exact. Instructions outside the builder table remain
+  reachable through `.raw`.
+  The golden self-checks run as Holy Arm programs:
+  tests/encoder.harm and tests/encoder64.harm (expected exit 9,
+  zero failures).
 * **Examples** (`examples/`): hello, loop sum (5050) and iterative
   Fibonacci (6765) all build and run on real AArch64 code paths.
 
@@ -53,7 +62,11 @@ dispatch table and the executable-format writers are being ported
 ## Bootstrap milestones
 
 * **M0 -- foundation (done):** syscalls, runtime, tokenizer, encoders,
-  all oracle-validated; smoke tests run on AArch64 code.
+  all oracle-validated; smoke tests run on AArch64 code. The encoder
+  extension pass (mov/mvn, shifts, extends, mul aliases, cset family,
+  ccmp/ccmn, exclusive + LSE atomics, barriers, cache ops, the
+  bitmask-immediate encoder and the deterministic move-immediate
+  sequencer) is landed and fully differential-tested.
 * **M1 -- seed compiler builds a reference program:** the development
   pipeline assembles `src/` into the first `harc` seed; the seed
   compiles `examples/hello.harm` and the output is byte-identical to

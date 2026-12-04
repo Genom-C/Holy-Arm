@@ -1,0 +1,6285 @@
+; enc_test2.harm -- differential test of the v1.1 encoder
+; extensions against the reference oracle (generated).
+.const T, 9
+
+fn _start
+    call arena_init
+    mov  x21, #0                ; fail count
+    mov  x25, #0                ; first failing case
+    ; case 1: mov x7,x3
+    mov  x0, #7
+    mov  x1, #3
+    mov  x2, #1
+    call enc_mov_reg
+    mov  x22, x0
+    mov  x0, #2852324327
+    cmp  x22, x0
+    b.eq case1_ok
+    add  x21, x21, #1
+    mov  x25, #1
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case1_ok:
+    ; case 2: mov w
+    mov  x0, #0
+    mov  x1, #12
+    mov  x2, #0
+    call enc_mov_reg
+    mov  x22, x0
+    mov  x0, #705430496
+    cmp  x22, x0
+    b.eq case2_ok
+    add  x21, x21, #1
+    mov  x25, #2
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case2_ok:
+    ; case 3: mvn
+    mov  x0, #4
+    mov  x1, #9
+    mov  x2, #1
+    call enc_mvn
+    mov  x22, x0
+    mov  x0, #2854814692
+    cmp  x22, x0
+    b.eq case3_ok
+    add  x21, x21, #1
+    mov  x25, #3
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case3_ok:
+    ; case 4: mvn w
+    mov  x0, #4
+    mov  x1, #9
+    mov  x2, #0
+    call enc_mvn
+    mov  x22, x0
+    mov  x0, #707331044
+    cmp  x22, x0
+    b.eq case4_ok
+    add  x21, x21, #1
+    mov  x25, #4
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case4_ok:
+    ; case 5: lsl 0
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #0
+    mov  x3, #1
+    call enc_lsl_imm
+    mov  x22, x0
+    mov  x0, #3544251490
+    cmp  x22, x0
+    b.eq case5_ok
+    add  x21, x21, #1
+    mov  x25, #5
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case5_ok:
+    ; case 6: lsr 0
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #0
+    mov  x3, #1
+    call enc_lsr_imm
+    mov  x22, x0
+    mov  x0, #3544251490
+    cmp  x22, x0
+    b.eq case6_ok
+    add  x21, x21, #1
+    mov  x25, #6
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case6_ok:
+    ; case 7: asr 0
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #0
+    mov  x3, #1
+    call enc_asr_imm
+    mov  x22, x0
+    mov  x0, #2470509666
+    cmp  x22, x0
+    b.eq case7_ok
+    add  x21, x21, #1
+    mov  x25, #7
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case7_ok:
+    ; case 8: lsl32 0
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #0
+    mov  x3, #0
+    call enc_lsl_imm
+    mov  x22, x0
+    mov  x0, #1392540770
+    cmp  x22, x0
+    b.eq case8_ok
+    add  x21, x21, #1
+    mov  x25, #8
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case8_ok:
+    ; case 9: lsl 1
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #1
+    mov  x3, #1
+    call enc_lsl_imm
+    mov  x22, x0
+    mov  x0, #3548379234
+    cmp  x22, x0
+    b.eq case9_ok
+    add  x21, x21, #1
+    mov  x25, #9
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case9_ok:
+    ; case 10: lsr 1
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #1
+    mov  x3, #1
+    call enc_lsr_imm
+    mov  x22, x0
+    mov  x0, #3544317026
+    cmp  x22, x0
+    b.eq case10_ok
+    add  x21, x21, #1
+    mov  x25, #10
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case10_ok:
+    ; case 11: asr 1
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #1
+    mov  x3, #1
+    call enc_asr_imm
+    mov  x22, x0
+    mov  x0, #2470575202
+    cmp  x22, x0
+    b.eq case11_ok
+    add  x21, x21, #1
+    mov  x25, #11
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case11_ok:
+    ; case 12: lsl32 1
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #1
+    mov  x3, #0
+    call enc_lsl_imm
+    mov  x22, x0
+    mov  x0, #1394571362
+    cmp  x22, x0
+    b.eq case12_ok
+    add  x21, x21, #1
+    mov  x25, #12
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case12_ok:
+    ; case 13: lsl 5
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #5
+    mov  x3, #1
+    call enc_lsl_imm
+    mov  x22, x0
+    mov  x0, #3548112994
+    cmp  x22, x0
+    b.eq case13_ok
+    add  x21, x21, #1
+    mov  x25, #13
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case13_ok:
+    ; case 14: lsr 5
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #5
+    mov  x3, #1
+    call enc_lsr_imm
+    mov  x22, x0
+    mov  x0, #3544579170
+    cmp  x22, x0
+    b.eq case14_ok
+    add  x21, x21, #1
+    mov  x25, #14
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case14_ok:
+    ; case 15: asr 5
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #5
+    mov  x3, #1
+    call enc_asr_imm
+    mov  x22, x0
+    mov  x0, #2470837346
+    cmp  x22, x0
+    b.eq case15_ok
+    add  x21, x21, #1
+    mov  x25, #15
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case15_ok:
+    ; case 16: lsl32 5
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #5
+    mov  x3, #0
+    call enc_lsl_imm
+    mov  x22, x0
+    mov  x0, #1394305122
+    cmp  x22, x0
+    b.eq case16_ok
+    add  x21, x21, #1
+    mov  x25, #16
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case16_ok:
+    ; case 17: lsl 16
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #16
+    mov  x3, #1
+    call enc_lsl_imm
+    mov  x22, x0
+    mov  x0, #3547380834
+    cmp  x22, x0
+    b.eq case17_ok
+    add  x21, x21, #1
+    mov  x25, #17
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case17_ok:
+    ; case 18: lsr 16
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #16
+    mov  x3, #1
+    call enc_lsr_imm
+    mov  x22, x0
+    mov  x0, #3545300066
+    cmp  x22, x0
+    b.eq case18_ok
+    add  x21, x21, #1
+    mov  x25, #18
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case18_ok:
+    ; case 19: asr 16
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #16
+    mov  x3, #1
+    call enc_asr_imm
+    mov  x22, x0
+    mov  x0, #2471558242
+    cmp  x22, x0
+    b.eq case19_ok
+    add  x21, x21, #1
+    mov  x25, #19
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case19_ok:
+    ; case 20: lsl32 16
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #16
+    mov  x3, #0
+    call enc_lsl_imm
+    mov  x22, x0
+    mov  x0, #1393572962
+    cmp  x22, x0
+    b.eq case20_ok
+    add  x21, x21, #1
+    mov  x25, #20
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case20_ok:
+    ; case 21: lsl 31
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #31
+    mov  x3, #1
+    call enc_lsl_imm
+    mov  x22, x0
+    mov  x0, #3546382434
+    cmp  x22, x0
+    b.eq case21_ok
+    add  x21, x21, #1
+    mov  x25, #21
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case21_ok:
+    ; case 22: lsr 31
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #31
+    mov  x3, #1
+    call enc_lsr_imm
+    mov  x22, x0
+    mov  x0, #3546283106
+    cmp  x22, x0
+    b.eq case22_ok
+    add  x21, x21, #1
+    mov  x25, #22
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case22_ok:
+    ; case 23: asr 31
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #31
+    mov  x3, #1
+    call enc_asr_imm
+    mov  x22, x0
+    mov  x0, #2472541282
+    cmp  x22, x0
+    b.eq case23_ok
+    add  x21, x21, #1
+    mov  x25, #23
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case23_ok:
+    ; case 24: lsl32 31
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #31
+    mov  x3, #0
+    call enc_lsl_imm
+    mov  x22, x0
+    mov  x0, #1392574562
+    cmp  x22, x0
+    b.eq case24_ok
+    add  x21, x21, #1
+    mov  x25, #24
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case24_ok:
+    ; case 25: lsl 63
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #63
+    mov  x3, #1
+    call enc_lsl_imm
+    mov  x22, x0
+    mov  x0, #3544252514
+    cmp  x22, x0
+    b.eq case25_ok
+    add  x21, x21, #1
+    mov  x25, #25
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case25_ok:
+    ; case 26: lsr 63
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #63
+    mov  x3, #1
+    call enc_lsr_imm
+    mov  x22, x0
+    mov  x0, #3548380258
+    cmp  x22, x0
+    b.eq case26_ok
+    add  x21, x21, #1
+    mov  x25, #26
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case26_ok:
+    ; case 27: asr 63
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #63
+    mov  x3, #1
+    call enc_asr_imm
+    mov  x22, x0
+    mov  x0, #2474638434
+    cmp  x22, x0
+    b.eq case27_ok
+    add  x21, x21, #1
+    mov  x25, #27
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case27_ok:
+    ; case 28: lsl32 63
+    mov  x0, #2
+    mov  x1, #3
+    mov  x2, #31
+    mov  x3, #0
+    call enc_lsl_imm
+    mov  x22, x0
+    mov  x0, #1392574562
+    cmp  x22, x0
+    b.eq case28_ok
+    add  x21, x21, #1
+    mov  x25, #28
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case28_ok:
+    ; case 29: enc_uxtb
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #0
+    call enc_uxtb
+    mov  x22, x0
+    mov  x0, #1392516161
+    cmp  x22, x0
+    b.eq case29_ok
+    add  x21, x21, #1
+    mov  x25, #29
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case29_ok:
+    ; case 30: enc_uxth
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #0
+    call enc_uxth
+    mov  x22, x0
+    mov  x0, #1392524353
+    cmp  x22, x0
+    b.eq case30_ok
+    add  x21, x21, #1
+    mov  x25, #30
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case30_ok:
+    ; case 31: enc_sxtb
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #1
+    call enc_sxtb
+    mov  x22, x0
+    mov  x0, #2470452289
+    cmp  x22, x0
+    b.eq case31_ok
+    add  x21, x21, #1
+    mov  x25, #31
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case31_ok:
+    ; case 32: enc_sxtb w
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #0
+    call enc_sxtb
+    mov  x22, x0
+    mov  x0, #318774337
+    cmp  x22, x0
+    b.eq case32_ok
+    add  x21, x21, #1
+    mov  x25, #32
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case32_ok:
+    ; case 33: enc_sxth
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #1
+    call enc_sxth
+    mov  x22, x0
+    mov  x0, #2470460481
+    cmp  x22, x0
+    b.eq case33_ok
+    add  x21, x21, #1
+    mov  x25, #33
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case33_ok:
+    ; case 34: enc_sxth w
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #0
+    call enc_sxth
+    mov  x22, x0
+    mov  x0, #318782529
+    cmp  x22, x0
+    b.eq case34_ok
+    add  x21, x21, #1
+    mov  x25, #34
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case34_ok:
+    ; case 35: sxtw
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #1
+    call enc_sxtw
+    mov  x22, x0
+    mov  x0, #2470476865
+    cmp  x22, x0
+    b.eq case35_ok
+    add  x21, x21, #1
+    mov  x25, #35
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case35_ok:
+    ; case 36: enc_lslv
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #3
+    mov  x3, #1
+    call enc_lslv
+    mov  x22, x0
+    mov  x0, #2596479041
+    cmp  x22, x0
+    b.eq case36_ok
+    add  x21, x21, #1
+    mov  x25, #36
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case36_ok:
+    ; case 37: enc_lslv w
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #3
+    mov  x3, #0
+    call enc_lslv
+    mov  x22, x0
+    mov  x0, #448995393
+    cmp  x22, x0
+    b.eq case37_ok
+    add  x21, x21, #1
+    mov  x25, #37
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case37_ok:
+    ; case 38: enc_lsrv
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #3
+    mov  x3, #1
+    call enc_lsrv
+    mov  x22, x0
+    mov  x0, #2596480065
+    cmp  x22, x0
+    b.eq case38_ok
+    add  x21, x21, #1
+    mov  x25, #38
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case38_ok:
+    ; case 39: enc_lsrv w
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #3
+    mov  x3, #0
+    call enc_lsrv
+    mov  x22, x0
+    mov  x0, #448996417
+    cmp  x22, x0
+    b.eq case39_ok
+    add  x21, x21, #1
+    mov  x25, #39
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case39_ok:
+    ; case 40: enc_asrv
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #3
+    mov  x3, #1
+    call enc_asrv
+    mov  x22, x0
+    mov  x0, #2596481089
+    cmp  x22, x0
+    b.eq case40_ok
+    add  x21, x21, #1
+    mov  x25, #40
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case40_ok:
+    ; case 41: enc_asrv w
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #3
+    mov  x3, #0
+    call enc_asrv
+    mov  x22, x0
+    mov  x0, #448997441
+    cmp  x22, x0
+    b.eq case41_ok
+    add  x21, x21, #1
+    mov  x25, #41
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case41_ok:
+    ; case 42: enc_rorv
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #3
+    mov  x3, #1
+    call enc_rorv
+    mov  x22, x0
+    mov  x0, #2596482113
+    cmp  x22, x0
+    b.eq case42_ok
+    add  x21, x21, #1
+    mov  x25, #42
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case42_ok:
+    ; case 43: enc_rorv w
+    mov  x0, #1
+    mov  x1, #2
+    mov  x2, #3
+    mov  x3, #0
+    call enc_rorv
+    mov  x22, x0
+    mov  x0, #448998465
+    cmp  x22, x0
+    b.eq case43_ok
+    add  x21, x21, #1
+    mov  x25, #43
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case43_ok:
+    ; case 44: mul
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #1
+    call enc_mul
+    mov  x22, x0
+    mov  x0, #2600893604
+    cmp  x22, x0
+    b.eq case44_ok
+    add  x21, x21, #1
+    mov  x25, #44
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case44_ok:
+    ; case 45: mul w
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #0
+    call enc_mul
+    mov  x22, x0
+    mov  x0, #453409956
+    cmp  x22, x0
+    b.eq case45_ok
+    add  x21, x21, #1
+    mov  x25, #45
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case45_ok:
+    ; case 46: mneg
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #1
+    call enc_mneg
+    mov  x22, x0
+    mov  x0, #2600926372
+    cmp  x22, x0
+    b.eq case46_ok
+    add  x21, x21, #1
+    mov  x25, #46
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case46_ok:
+    ; case 47: madd
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #1
+    mov  x4, #7
+    call enc_madd
+    mov  x22, x0
+    mov  x0, #2600869028
+    cmp  x22, x0
+    b.eq case47_ok
+    add  x21, x21, #1
+    mov  x25, #47
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case47_ok:
+    ; case 48: madd w
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #0
+    mov  x4, #7
+    call enc_madd
+    mov  x22, x0
+    mov  x0, #453385380
+    cmp  x22, x0
+    b.eq case48_ok
+    add  x21, x21, #1
+    mov  x25, #48
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case48_ok:
+    ; case 49: msub
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #1
+    mov  x4, #7
+    call enc_msub
+    mov  x22, x0
+    mov  x0, #2600901796
+    cmp  x22, x0
+    b.eq case49_ok
+    add  x21, x21, #1
+    mov  x25, #49
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case49_ok:
+    ; case 50: udiv
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #1
+    call enc_udiv
+    mov  x22, x0
+    mov  x0, #2596669604
+    cmp  x22, x0
+    b.eq case50_ok
+    add  x21, x21, #1
+    mov  x25, #50
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case50_ok:
+    ; case 51: udiv w
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #0
+    call enc_udiv
+    mov  x22, x0
+    mov  x0, #449185956
+    cmp  x22, x0
+    b.eq case51_ok
+    add  x21, x21, #1
+    mov  x25, #51
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case51_ok:
+    ; case 52: sdiv
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #1
+    call enc_sdiv
+    mov  x22, x0
+    mov  x0, #2596670628
+    cmp  x22, x0
+    b.eq case52_ok
+    add  x21, x21, #1
+    mov  x25, #52
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case52_ok:
+    ; case 53: enc_csel c0
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #0
+    mov  x4, #1
+    call enc_csel
+    mov  x22, x0
+    mov  x0, #2592473252
+    cmp  x22, x0
+    b.eq case53_ok
+    add  x21, x21, #1
+    mov  x25, #53
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case53_ok:
+    ; case 54: enc_csel c1
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #1
+    mov  x4, #1
+    call enc_csel
+    mov  x22, x0
+    mov  x0, #2592477348
+    cmp  x22, x0
+    b.eq case54_ok
+    add  x21, x21, #1
+    mov  x25, #54
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case54_ok:
+    ; case 55: enc_csel c5
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #5
+    mov  x4, #1
+    call enc_csel
+    mov  x22, x0
+    mov  x0, #2592493732
+    cmp  x22, x0
+    b.eq case55_ok
+    add  x21, x21, #1
+    mov  x25, #55
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case55_ok:
+    ; case 56: enc_csel c10
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #10
+    mov  x4, #1
+    call enc_csel
+    mov  x22, x0
+    mov  x0, #2592514212
+    cmp  x22, x0
+    b.eq case56_ok
+    add  x21, x21, #1
+    mov  x25, #56
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case56_ok:
+    ; case 57: enc_csel c13
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #13
+    mov  x4, #1
+    call enc_csel
+    mov  x22, x0
+    mov  x0, #2592526500
+    cmp  x22, x0
+    b.eq case57_ok
+    add  x21, x21, #1
+    mov  x25, #57
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case57_ok:
+    ; case 58: enc_csinc c0
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #0
+    mov  x4, #1
+    call enc_csinc
+    mov  x22, x0
+    mov  x0, #2592474276
+    cmp  x22, x0
+    b.eq case58_ok
+    add  x21, x21, #1
+    mov  x25, #58
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case58_ok:
+    ; case 59: enc_csinc c1
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #1
+    mov  x4, #1
+    call enc_csinc
+    mov  x22, x0
+    mov  x0, #2592478372
+    cmp  x22, x0
+    b.eq case59_ok
+    add  x21, x21, #1
+    mov  x25, #59
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case59_ok:
+    ; case 60: enc_csinc c5
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #5
+    mov  x4, #1
+    call enc_csinc
+    mov  x22, x0
+    mov  x0, #2592494756
+    cmp  x22, x0
+    b.eq case60_ok
+    add  x21, x21, #1
+    mov  x25, #60
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case60_ok:
+    ; case 61: enc_csinc c10
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #10
+    mov  x4, #1
+    call enc_csinc
+    mov  x22, x0
+    mov  x0, #2592515236
+    cmp  x22, x0
+    b.eq case61_ok
+    add  x21, x21, #1
+    mov  x25, #61
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case61_ok:
+    ; case 62: enc_csinc c13
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #13
+    mov  x4, #1
+    call enc_csinc
+    mov  x22, x0
+    mov  x0, #2592527524
+    cmp  x22, x0
+    b.eq case62_ok
+    add  x21, x21, #1
+    mov  x25, #62
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case62_ok:
+    ; case 63: enc_csinv c0
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #0
+    mov  x4, #1
+    call enc_csinv
+    mov  x22, x0
+    mov  x0, #3666215076
+    cmp  x22, x0
+    b.eq case63_ok
+    add  x21, x21, #1
+    mov  x25, #63
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case63_ok:
+    ; case 64: enc_csinv c1
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #1
+    mov  x4, #1
+    call enc_csinv
+    mov  x22, x0
+    mov  x0, #3666219172
+    cmp  x22, x0
+    b.eq case64_ok
+    add  x21, x21, #1
+    mov  x25, #64
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case64_ok:
+    ; case 65: enc_csinv c5
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #5
+    mov  x4, #1
+    call enc_csinv
+    mov  x22, x0
+    mov  x0, #3666235556
+    cmp  x22, x0
+    b.eq case65_ok
+    add  x21, x21, #1
+    mov  x25, #65
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case65_ok:
+    ; case 66: enc_csinv c10
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #10
+    mov  x4, #1
+    call enc_csinv
+    mov  x22, x0
+    mov  x0, #3666256036
+    cmp  x22, x0
+    b.eq case66_ok
+    add  x21, x21, #1
+    mov  x25, #66
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case66_ok:
+    ; case 67: enc_csinv c13
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #13
+    mov  x4, #1
+    call enc_csinv
+    mov  x22, x0
+    mov  x0, #3666268324
+    cmp  x22, x0
+    b.eq case67_ok
+    add  x21, x21, #1
+    mov  x25, #67
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case67_ok:
+    ; case 68: enc_csneg c0
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #0
+    mov  x4, #1
+    call enc_csneg
+    mov  x22, x0
+    mov  x0, #3666216100
+    cmp  x22, x0
+    b.eq case68_ok
+    add  x21, x21, #1
+    mov  x25, #68
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case68_ok:
+    ; case 69: enc_csneg c1
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #1
+    mov  x4, #1
+    call enc_csneg
+    mov  x22, x0
+    mov  x0, #3666220196
+    cmp  x22, x0
+    b.eq case69_ok
+    add  x21, x21, #1
+    mov  x25, #69
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case69_ok:
+    ; case 70: enc_csneg c5
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #5
+    mov  x4, #1
+    call enc_csneg
+    mov  x22, x0
+    mov  x0, #3666236580
+    cmp  x22, x0
+    b.eq case70_ok
+    add  x21, x21, #1
+    mov  x25, #70
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case70_ok:
+    ; case 71: enc_csneg c10
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #10
+    mov  x4, #1
+    call enc_csneg
+    mov  x22, x0
+    mov  x0, #3666257060
+    cmp  x22, x0
+    b.eq case71_ok
+    add  x21, x21, #1
+    mov  x25, #71
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case71_ok:
+    ; case 72: enc_csneg c13
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #6
+    mov  x3, #13
+    mov  x4, #1
+    call enc_csneg
+    mov  x22, x0
+    mov  x0, #3666269348
+    cmp  x22, x0
+    b.eq case72_ok
+    add  x21, x21, #1
+    mov  x25, #72
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case72_ok:
+    ; case 73: cset ne
+    mov  x0, #4
+    mov  x1, #1
+    mov  x2, #1
+    call enc_cset
+    mov  x22, x0
+    mov  x0, #2594113508
+    cmp  x22, x0
+    b.eq case73_ok
+    add  x21, x21, #1
+    mov  x25, #73
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case73_ok:
+    ; case 74: cset eq
+    mov  x0, #4
+    mov  x1, #0
+    mov  x2, #1
+    call enc_cset
+    mov  x22, x0
+    mov  x0, #2594117604
+    cmp  x22, x0
+    b.eq case74_ok
+    add  x21, x21, #1
+    mov  x25, #74
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case74_ok:
+    ; case 75: cset lt w
+    mov  x0, #4
+    mov  x1, #11
+    mov  x2, #0
+    call enc_cset
+    mov  x22, x0
+    mov  x0, #446670820
+    cmp  x22, x0
+    b.eq case75_ok
+    add  x21, x21, #1
+    mov  x25, #75
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case75_ok:
+    ; case 76: csetm ne
+    mov  x0, #4
+    mov  x1, #1
+    mov  x2, #1
+    call enc_csetm
+    mov  x22, x0
+    mov  x0, #3667854308
+    cmp  x22, x0
+    b.eq case76_ok
+    add  x21, x21, #1
+    mov  x25, #76
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case76_ok:
+    ; case 77: cinc
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #1
+    mov  x3, #1
+    call enc_cinc
+    mov  x22, x0
+    mov  x0, #2592408740
+    cmp  x22, x0
+    b.eq case77_ok
+    add  x21, x21, #1
+    mov  x25, #77
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case77_ok:
+    ; case 78: cinv
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #13
+    mov  x3, #1
+    call enc_cinv
+    mov  x22, x0
+    mov  x0, #3666198692
+    cmp  x22, x0
+    b.eq case78_ok
+    add  x21, x21, #1
+    mov  x25, #78
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case78_ok:
+    ; case 79: cneg
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #13
+    mov  x3, #1
+    call enc_cneg
+    mov  x22, x0
+    mov  x0, #3666199716
+    cmp  x22, x0
+    b.eq case79_ok
+    add  x21, x21, #1
+    mov  x25, #79
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case79_ok:
+    ; case 80: ccmp reg
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #1
+    mov  x3, #15
+    mov  x4, #1
+    call enc_ccmp_reg
+    mov  x22, x0
+    mov  x0, #4198830223
+    cmp  x22, x0
+    b.eq case80_ok
+    add  x21, x21, #1
+    mov  x25, #80
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case80_ok:
+    ; case 81: ccmp imm
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #1
+    mov  x3, #15
+    mov  x4, #1
+    call enc_ccmp_imm
+    mov  x22, x0
+    mov  x0, #4198832271
+    cmp  x22, x0
+    b.eq case81_ok
+    add  x21, x21, #1
+    mov  x25, #81
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case81_ok:
+    ; case 82: ccmn reg
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #1
+    mov  x3, #15
+    mov  x4, #1
+    call enc_ccmn_reg
+    mov  x22, x0
+    mov  x0, #3125088399
+    cmp  x22, x0
+    b.eq case82_ok
+    add  x21, x21, #1
+    mov  x25, #82
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case82_ok:
+    ; case 83: ccmn imm
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #1
+    mov  x3, #15
+    mov  x4, #1
+    call enc_ccmn_imm
+    mov  x22, x0
+    mov  x0, #3125090447
+    cmp  x22, x0
+    b.eq case83_ok
+    add  x21, x21, #1
+    mov  x25, #83
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case83_ok:
+    ; case 84: ldxr
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #1
+    call enc_ldxr
+    mov  x22, x0
+    mov  x0, #3361701028
+    cmp  x22, x0
+    b.eq case84_ok
+    add  x21, x21, #1
+    mov  x25, #84
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case84_ok:
+    ; case 85: ldxr w
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #0
+    call enc_ldxr
+    mov  x22, x0
+    mov  x0, #2287959204
+    cmp  x22, x0
+    b.eq case85_ok
+    add  x21, x21, #1
+    mov  x25, #85
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case85_ok:
+    ; case 86: stxr
+    mov  x0, #6
+    mov  x1, #4
+    mov  x2, #5
+    mov  x3, #1
+    call enc_stxr
+    mov  x22, x0
+    mov  x0, #3355868324
+    cmp  x22, x0
+    b.eq case86_ok
+    add  x21, x21, #1
+    mov  x25, #86
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case86_ok:
+    ; case 87: ldaxr
+    mov  x0, #4
+    mov  x1, #5
+    mov  x2, #1
+    call enc_ldaxr
+    mov  x22, x0
+    mov  x0, #3361733796
+    cmp  x22, x0
+    b.eq case87_ok
+    add  x21, x21, #1
+    mov  x25, #87
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case87_ok:
+    ; case 88: stlxr
+    mov  x0, #6
+    mov  x1, #4
+    mov  x2, #5
+    mov  x3, #1
+    call enc_stlxr
+    mov  x22, x0
+    mov  x0, #3355901092
+    cmp  x22, x0
+    b.eq case88_ok
+    add  x21, x21, #1
+    mov  x25, #88
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case88_ok:
+    ; case 89: lse ldadd
+    mov  x0, #0
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #1
+    mov  x6, #1
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4175823039
+    cmp  x22, x0
+    b.eq case89_ok
+    add  x21, x21, #1
+    mov  x25, #89
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case89_ok:
+    ; case 90: lse ldadd ar
+    mov  x0, #0
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #0
+    mov  x6, #0
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4163240127
+    cmp  x22, x0
+    b.eq case90_ok
+    add  x21, x21, #1
+    mov  x25, #90
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case90_ok:
+    ; case 91: lse ldclr
+    mov  x0, #1
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #1
+    mov  x6, #1
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4175827135
+    cmp  x22, x0
+    b.eq case91_ok
+    add  x21, x21, #1
+    mov  x25, #91
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case91_ok:
+    ; case 92: lse ldclr ar
+    mov  x0, #1
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #0
+    mov  x6, #0
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4163244223
+    cmp  x22, x0
+    b.eq case92_ok
+    add  x21, x21, #1
+    mov  x25, #92
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case92_ok:
+    ; case 93: lse ldeor
+    mov  x0, #2
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #1
+    mov  x6, #1
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4175831231
+    cmp  x22, x0
+    b.eq case93_ok
+    add  x21, x21, #1
+    mov  x25, #93
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case93_ok:
+    ; case 94: lse ldeor ar
+    mov  x0, #2
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #0
+    mov  x6, #0
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4163248319
+    cmp  x22, x0
+    b.eq case94_ok
+    add  x21, x21, #1
+    mov  x25, #94
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case94_ok:
+    ; case 95: lse ldset
+    mov  x0, #3
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #1
+    mov  x6, #1
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4175835327
+    cmp  x22, x0
+    b.eq case95_ok
+    add  x21, x21, #1
+    mov  x25, #95
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case95_ok:
+    ; case 96: lse ldset ar
+    mov  x0, #3
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #0
+    mov  x6, #0
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4163252415
+    cmp  x22, x0
+    b.eq case96_ok
+    add  x21, x21, #1
+    mov  x25, #96
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case96_ok:
+    ; case 97: lse ldsmax
+    mov  x0, #4
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #1
+    mov  x6, #1
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4175839423
+    cmp  x22, x0
+    b.eq case97_ok
+    add  x21, x21, #1
+    mov  x25, #97
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case97_ok:
+    ; case 98: lse ldsmax ar
+    mov  x0, #4
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #0
+    mov  x6, #0
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4163256511
+    cmp  x22, x0
+    b.eq case98_ok
+    add  x21, x21, #1
+    mov  x25, #98
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case98_ok:
+    ; case 99: lse ldsmin
+    mov  x0, #5
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #1
+    mov  x6, #1
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4175843519
+    cmp  x22, x0
+    b.eq case99_ok
+    add  x21, x21, #1
+    mov  x25, #99
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case99_ok:
+    ; case 100: lse ldsmin ar
+    mov  x0, #5
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #0
+    mov  x6, #0
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4163260607
+    cmp  x22, x0
+    b.eq case100_ok
+    add  x21, x21, #1
+    mov  x25, #100
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case100_ok:
+    ; case 101: lse ldumax
+    mov  x0, #6
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #1
+    mov  x6, #1
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4175847615
+    cmp  x22, x0
+    b.eq case101_ok
+    add  x21, x21, #1
+    mov  x25, #101
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case101_ok:
+    ; case 102: lse ldumax ar
+    mov  x0, #6
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #0
+    mov  x6, #0
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4163264703
+    cmp  x22, x0
+    b.eq case102_ok
+    add  x21, x21, #1
+    mov  x25, #102
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case102_ok:
+    ; case 103: lse ldumin
+    mov  x0, #7
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #1
+    mov  x6, #1
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4175851711
+    cmp  x22, x0
+    b.eq case103_ok
+    add  x21, x21, #1
+    mov  x25, #103
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case103_ok:
+    ; case 104: lse ldumin ar
+    mov  x0, #7
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #0
+    mov  x6, #0
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4163268799
+    cmp  x22, x0
+    b.eq case104_ok
+    add  x21, x21, #1
+    mov  x25, #104
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case104_ok:
+    ; case 105: lse swp
+    mov  x0, #8
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #1
+    mov  x6, #1
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4175855807
+    cmp  x22, x0
+    b.eq case105_ok
+    add  x21, x21, #1
+    mov  x25, #105
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case105_ok:
+    ; case 106: lse swp ar
+    mov  x0, #8
+    mov  x1, #6
+    mov  x2, #31
+    mov  x3, #5
+    mov  x4, #1
+    mov  x5, #0
+    mov  x6, #0
+    call enc_lse
+    mov  x22, x0
+    mov  x0, #4163272895
+    cmp  x22, x0
+    b.eq case106_ok
+    add  x21, x21, #1
+    mov  x25, #106
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case106_ok:
+    ; case 107: cas
+    mov  x0, #6
+    mov  x1, #4
+    mov  x2, #5
+    mov  x3, #1
+    mov  x4, #1
+    mov  x5, #1
+    call enc_cas
+    mov  x22, x0
+    mov  x0, #3471211684
+    cmp  x22, x0
+    b.eq case107_ok
+    add  x21, x21, #1
+    mov  x25, #107
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case107_ok:
+    ; case 108: cas w
+    mov  x0, #6
+    mov  x1, #4
+    mov  x2, #5
+    mov  x3, #0
+    mov  x4, #0
+    mov  x5, #0
+    call enc_cas
+    mov  x22, x0
+    mov  x0, #2384886948
+    cmp  x22, x0
+    b.eq case108_ok
+    add  x21, x21, #1
+    mov  x25, #108
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case108_ok:
+    ; case 109: dmb sy
+    mov  x0, #15
+    call enc_dmb
+    mov  x22, x0
+    mov  x0, #3573759935
+    cmp  x22, x0
+    b.eq case109_ok
+    add  x21, x21, #1
+    mov  x25, #109
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case109_ok:
+    ; case 110: dsb sy
+    mov  x0, #15
+    call enc_dsb
+    mov  x22, x0
+    mov  x0, #3573759903
+    cmp  x22, x0
+    b.eq case110_ok
+    add  x21, x21, #1
+    mov  x25, #110
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case110_ok:
+    ; case 111: dmb st
+    mov  x0, #14
+    call enc_dmb
+    mov  x22, x0
+    mov  x0, #3573759679
+    cmp  x22, x0
+    b.eq case111_ok
+    add  x21, x21, #1
+    mov  x25, #111
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case111_ok:
+    ; case 112: dsb st
+    mov  x0, #14
+    call enc_dsb
+    mov  x22, x0
+    mov  x0, #3573759647
+    cmp  x22, x0
+    b.eq case112_ok
+    add  x21, x21, #1
+    mov  x25, #112
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case112_ok:
+    ; case 113: dmb ish
+    mov  x0, #11
+    call enc_dmb
+    mov  x22, x0
+    mov  x0, #3573758911
+    cmp  x22, x0
+    b.eq case113_ok
+    add  x21, x21, #1
+    mov  x25, #113
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case113_ok:
+    ; case 114: dsb ish
+    mov  x0, #11
+    call enc_dsb
+    mov  x22, x0
+    mov  x0, #3573758879
+    cmp  x22, x0
+    b.eq case114_ok
+    add  x21, x21, #1
+    mov  x25, #114
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case114_ok:
+    ; case 115: dmb ishst
+    mov  x0, #10
+    call enc_dmb
+    mov  x22, x0
+    mov  x0, #3573758655
+    cmp  x22, x0
+    b.eq case115_ok
+    add  x21, x21, #1
+    mov  x25, #115
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case115_ok:
+    ; case 116: dsb ishst
+    mov  x0, #10
+    call enc_dsb
+    mov  x22, x0
+    mov  x0, #3573758623
+    cmp  x22, x0
+    b.eq case116_ok
+    add  x21, x21, #1
+    mov  x25, #116
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case116_ok:
+    ; case 117: dmb ishld
+    mov  x0, #9
+    call enc_dmb
+    mov  x22, x0
+    mov  x0, #3573758399
+    cmp  x22, x0
+    b.eq case117_ok
+    add  x21, x21, #1
+    mov  x25, #117
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case117_ok:
+    ; case 118: dsb ishld
+    mov  x0, #9
+    call enc_dsb
+    mov  x22, x0
+    mov  x0, #3573758367
+    cmp  x22, x0
+    b.eq case118_ok
+    add  x21, x21, #1
+    mov  x25, #118
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case118_ok:
+    ; case 119: isb
+    call enc_isb
+    mov  x22, x0
+    mov  x0, #3573759967
+    cmp  x22, x0
+    b.eq case119_ok
+    add  x21, x21, #1
+    mov  x25, #119
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case119_ok:
+    ; case 120: nop
+    call enc_nop
+    mov  x22, x0
+    mov  x0, #3573751839
+    cmp  x22, x0
+    b.eq case120_ok
+    add  x21, x21, #1
+    mov  x25, #120
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case120_ok:
+    ; case 121: ic iallu
+    call enc_ic_iallu
+    mov  x22, x0
+    mov  x0, #3574101279
+    cmp  x22, x0
+    b.eq case121_ok
+    add  x21, x21, #1
+    mov  x25, #121
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case121_ok:
+    ; case 122: ic ivau
+    mov  x0, #4
+    call enc_ic_ivau
+    mov  x22, x0
+    mov  x0, #3574298016
+    cmp  x22, x0
+    b.eq case122_ok
+    add  x21, x21, #1
+    mov  x25, #122
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case122_ok:
+    ; case 123: dc zva
+    mov  x0, #4
+    call enc_dc_zva
+    mov  x22, x0
+    mov  x0, #3574297760
+    cmp  x22, x0
+    b.eq case123_ok
+    add  x21, x21, #1
+    mov  x25, #123
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case123_ok:
+    ; case 124: dc cvac
+    mov  x0, #4
+    call enc_dc_cvac
+    mov  x22, x0
+    mov  x0, #3574299296
+    cmp  x22, x0
+    b.eq case124_ok
+    add  x21, x21, #1
+    mov  x25, #124
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case124_ok:
+    ; case 125: dc civac
+    mov  x0, #4
+    call enc_dc_civac
+    mov  x22, x0
+    mov  x0, #3574300320
+    cmp  x22, x0
+    b.eq case125_ok
+    add  x21, x21, #1
+    mov  x25, #125
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case125_ok:
+    ; case 126: dc cvau
+    mov  x0, #4
+    call enc_dc_cvau
+    mov  x22, x0
+    mov  x0, #3574299552
+    cmp  x22, x0
+    b.eq case126_ok
+    add  x21, x21, #1
+    mov  x25, #126
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case126_ok:
+    ; case 127: bitmask 0x1 sf0
+    mov  x0, #1
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #0
+    cmp  x22, x0
+    b.eq case127_ok
+    add  x21, x21, #1
+    mov  x25, #127
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case127_ok:
+    ; case 128: bitmask 0x3 sf0
+    mov  x0, #3
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #4194304
+    cmp  x22, x0
+    b.eq case128_ok
+    add  x21, x21, #1
+    mov  x25, #128
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case128_ok:
+    ; case 129: bitmask 0xf sf0
+    mov  x0, #15
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #12582912
+    cmp  x22, x0
+    b.eq case129_ok
+    add  x21, x21, #1
+    mov  x25, #129
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case129_ok:
+    ; case 130: bitmask 0xff sf0
+    mov  x0, #255
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #29360128
+    cmp  x22, x0
+    b.eq case130_ok
+    add  x21, x21, #1
+    mov  x25, #130
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case130_ok:
+    ; case 131: bitmask 0x300 sf0
+    mov  x0, #768
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #4194328
+    cmp  x22, x0
+    b.eq case131_ok
+    add  x21, x21, #1
+    mov  x25, #131
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case131_ok:
+    ; case 132: bitmask 0x3e0 sf0
+    mov  x0, #992
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #16777243
+    cmp  x22, x0
+    b.eq case132_ok
+    add  x21, x21, #1
+    mov  x25, #132
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case132_ok:
+    ; case 133: bitmask 0xf0f0f0f0f0f0f0f sf0
+    mov  x0, #252645135
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #213909504
+    cmp  x22, x0
+    b.eq case133_ok
+    add  x21, x21, #1
+    mov  x25, #133
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case133_ok:
+    ; case 134: bitmask 0xff00ff00ff00ff sf0
+    mov  x0, #16711935
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #163577856
+    cmp  x22, x0
+    b.eq case134_ok
+    add  x21, x21, #1
+    mov  x25, #134
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case134_ok:
+    ; case 135: bitmask 0x4000000000000000 sf0
+    mov  x0, #0
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #18446744073709551615
+    cmp  x22, x0
+    b.eq case135_ok
+    add  x21, x21, #1
+    mov  x25, #135
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case135_ok:
+    ; case 136: bitmask 0x5555555555555555 sf0
+    mov  x0, #1431655765
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #251658240
+    cmp  x22, x0
+    b.eq case136_ok
+    add  x21, x21, #1
+    mov  x25, #136
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case136_ok:
+    ; case 137: bitmask 0x7fffffff sf0
+    mov  x0, #2147483647
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #125829120
+    cmp  x22, x0
+    b.eq case137_ok
+    add  x21, x21, #1
+    mov  x25, #137
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case137_ok:
+    ; case 138: bitmask 0x80000000 sf0
+    mov  x0, #2147483648
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq case138_ok
+    add  x21, x21, #1
+    mov  x25, #138
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case138_ok:
+    ; case 139: bitmask 0x38000000 sf0
+    mov  x0, #939524096
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #8388613
+    cmp  x22, x0
+    b.eq case139_ok
+    add  x21, x21, #1
+    mov  x25, #139
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case139_ok:
+    ; case 140: bitmask 0xffff0000 sf0
+    mov  x0, #4294901760
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #62914576
+    cmp  x22, x0
+    b.eq case140_ok
+    add  x21, x21, #1
+    mov  x25, #140
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case140_ok:
+    ; case 141: bitmask 0xffffffff sf0
+    mov  x0, #4294967295
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #18446744073709551615
+    cmp  x22, x0
+    b.eq case141_ok
+    add  x21, x21, #1
+    mov  x25, #141
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case141_ok:
+    ; case 142: bitmask 0xffffffffffffffff sf0
+    mov  x0, #4294967295
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #18446744073709551615
+    cmp  x22, x0
+    b.eq case142_ok
+    add  x21, x21, #1
+    mov  x25, #142
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case142_ok:
+    ; case 143: bitmask 0x5555555555555555 sf0
+    mov  x0, #1431655765
+    mov  x1, #0
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #251658240
+    cmp  x22, x0
+    b.eq case143_ok
+    add  x21, x21, #1
+    mov  x25, #143
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case143_ok:
+    ; case 144: bitmask 0x1 sf1
+    mov  x0, #1
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #17592186044416
+    cmp  x22, x0
+    b.eq case144_ok
+    add  x21, x21, #1
+    mov  x25, #144
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case144_ok:
+    ; case 145: bitmask 0x3 sf1
+    mov  x0, #3
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #17592190238720
+    cmp  x22, x0
+    b.eq case145_ok
+    add  x21, x21, #1
+    mov  x25, #145
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case145_ok:
+    ; case 146: bitmask 0xf sf1
+    mov  x0, #15
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #17592198627328
+    cmp  x22, x0
+    b.eq case146_ok
+    add  x21, x21, #1
+    mov  x25, #146
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case146_ok:
+    ; case 147: bitmask 0xff sf1
+    mov  x0, #255
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #17592215404544
+    cmp  x22, x0
+    b.eq case147_ok
+    add  x21, x21, #1
+    mov  x25, #147
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case147_ok:
+    ; case 148: bitmask 0x300 sf1
+    mov  x0, #768
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #17592190238776
+    cmp  x22, x0
+    b.eq case148_ok
+    add  x21, x21, #1
+    mov  x25, #148
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case148_ok:
+    ; case 149: bitmask 0x3e0 sf1
+    mov  x0, #992
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #17592202821691
+    cmp  x22, x0
+    b.eq case149_ok
+    add  x21, x21, #1
+    mov  x25, #149
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case149_ok:
+    ; case 150: bitmask 0xf0f0f0f0f0f0f0f sf1
+    mov  x0, #1085102592571150095
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #213909504
+    cmp  x22, x0
+    b.eq case150_ok
+    add  x21, x21, #1
+    mov  x25, #150
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case150_ok:
+    ; case 151: bitmask 0xff00ff00ff00ff sf1
+    mov  x0, #71777214294589695
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #163577856
+    cmp  x22, x0
+    b.eq case151_ok
+    add  x21, x21, #1
+    mov  x25, #151
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case151_ok:
+    ; case 152: bitmask 0x4000000000000000 sf1
+    mov  x0, #4611686018427387904
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #17592186044418
+    cmp  x22, x0
+    b.eq case152_ok
+    add  x21, x21, #1
+    mov  x25, #152
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case152_ok:
+    ; case 153: bitmask 0x5555555555555555 sf1
+    mov  x0, #6148914691236517205
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #251658240
+    cmp  x22, x0
+    b.eq case153_ok
+    add  x21, x21, #1
+    mov  x25, #153
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case153_ok:
+    ; case 154: bitmask 0x7fffffff sf1
+    mov  x0, #2147483647
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #17592311873536
+    cmp  x22, x0
+    b.eq case154_ok
+    add  x21, x21, #1
+    mov  x25, #154
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case154_ok:
+    ; case 155: bitmask 0x80000000 sf1
+    mov  x0, #2147483648
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #17592186044449
+    cmp  x22, x0
+    b.eq case155_ok
+    add  x21, x21, #1
+    mov  x25, #155
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case155_ok:
+    ; case 156: bitmask 0x38000000 sf1
+    mov  x0, #939524096
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #17592194433061
+    cmp  x22, x0
+    b.eq case156_ok
+    add  x21, x21, #1
+    mov  x25, #156
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case156_ok:
+    ; case 157: bitmask 0xffff0000 sf1
+    mov  x0, #4294901760
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #17592248959024
+    cmp  x22, x0
+    b.eq case157_ok
+    add  x21, x21, #1
+    mov  x25, #157
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case157_ok:
+    ; case 158: bitmask 0xffffffff sf1
+    mov  x0, #4294967295
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #17592316067840
+    cmp  x22, x0
+    b.eq case158_ok
+    add  x21, x21, #1
+    mov  x25, #158
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case158_ok:
+    ; case 159: bitmask 0xffffffffffffffff sf1
+    mov  x0, #18446744073709551615
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #18446744073709551615
+    cmp  x22, x0
+    b.eq case159_ok
+    add  x21, x21, #1
+    mov  x25, #159
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case159_ok:
+    ; case 160: bitmask 0x5555555555555555 sf1
+    mov  x0, #6148914691236517205
+    mov  x1, #1
+    call enc_bitmask
+    mov  x22, x0
+    mov  x0, #251658240
+    cmp  x22, x0
+    b.eq case160_ok
+    add  x21, x21, #1
+    mov  x25, #160
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+    mov  x0, x22
+    lea  x1, numbuf
+    call u32_hex
+    mov  x2, #8
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+case160_ok:
+    ; seq case 1: v=0 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #0
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq1_cnt
+    b    seq1_bad
+seq1_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #3531603977
+    cmp  x4, x0
+    b.eq seq1_w0
+    b    seq1_bad
+seq1_w0:
+    b    seq1_next
+seq1_bad:
+    add  x21, x21, #1
+    mov  x25, #10001
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq1_next:
+    ; seq case 2: v=1 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #1
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq2_cnt
+    b    seq2_bad
+seq2_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #3531604009
+    cmp  x4, x0
+    b.eq seq2_w0
+    b    seq2_bad
+seq2_w0:
+    b    seq2_next
+seq2_bad:
+    add  x21, x21, #1
+    mov  x25, #10002
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq2_next:
+    ; seq case 3: v=5 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #5
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq3_cnt
+    b    seq3_bad
+seq3_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #3531604137
+    cmp  x4, x0
+    b.eq seq3_w0
+    b    seq3_bad
+seq3_w0:
+    b    seq3_next
+seq3_bad:
+    add  x21, x21, #1
+    mov  x25, #10003
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq3_next:
+    ; seq case 4: v=65535 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #65535
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq4_cnt
+    b    seq4_bad
+seq4_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #3533701097
+    cmp  x4, x0
+    b.eq seq4_w0
+    b    seq4_bad
+seq4_w0:
+    b    seq4_next
+seq4_bad:
+    add  x21, x21, #1
+    mov  x25, #10004
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq4_next:
+    ; seq case 5: v=65536 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #65536
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq5_cnt
+    b    seq5_bad
+seq5_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #2993685481
+    cmp  x4, x0
+    b.eq seq5_w0
+    b    seq5_bad
+seq5_w0:
+    b    seq5_next
+seq5_bad:
+    add  x21, x21, #1
+    mov  x25, #10005
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq5_next:
+    ; seq case 6: v=4660 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #4660
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq6_cnt
+    b    seq6_bad
+seq6_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #3531753097
+    cmp  x4, x0
+    b.eq seq6_w0
+    b    seq6_bad
+seq6_w0:
+    b    seq6_next
+seq6_bad:
+    add  x21, x21, #1
+    mov  x25, #10006
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq6_next:
+    ; seq case 7: v=-1 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #-1
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq7_cnt
+    b    seq7_bad
+seq7_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #2457862153
+    cmp  x4, x0
+    b.eq seq7_w0
+    b    seq7_bad
+seq7_w0:
+    b    seq7_next
+seq7_bad:
+    add  x21, x21, #1
+    mov  x25, #10007
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq7_next:
+    ; seq case 8: v=-2 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #-2
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq8_cnt
+    b    seq8_bad
+seq8_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #2457862185
+    cmp  x4, x0
+    b.eq seq8_w0
+    b    seq8_bad
+seq8_w0:
+    b    seq8_next
+seq8_bad:
+    add  x21, x21, #1
+    mov  x25, #10008
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq8_next:
+    ; seq case 9: v=-65536 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #-65536
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq9_cnt
+    b    seq9_bad
+seq9_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #2459959273
+    cmp  x4, x0
+    b.eq seq9_w0
+    b    seq9_bad
+seq9_w0:
+    b    seq9_next
+seq9_bad:
+    add  x21, x21, #1
+    mov  x25, #10009
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq9_next:
+    ; seq case 10: v=-65537 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #-65537
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq10_cnt
+    b    seq10_bad
+seq10_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #2993683433
+    cmp  x4, x0
+    b.eq seq10_w0
+    b    seq10_bad
+seq10_w0:
+    b    seq10_next
+seq10_bad:
+    add  x21, x21, #1
+    mov  x25, #10010
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq10_next:
+    ; seq case 11: v=305419896 -> 2 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #305419896
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #2
+    cmp  x22, x0
+    b.eq seq11_cnt
+    b    seq11_bad
+seq11_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #3532312329
+    cmp  x4, x0
+    b.eq seq11_w0
+    b    seq11_bad
+seq11_w0:
+    ldr  w4, [x3, #4]
+    mov  x0, #4070721161
+    cmp  x4, x0
+    b.eq seq11_w1
+    b    seq11_bad
+seq11_w1:
+    b    seq11_next
+seq11_bad:
+    add  x21, x21, #1
+    mov  x25, #10011
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq11_next:
+    ; seq case 12: v=3531603968 -> 2 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #3531603968
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #2
+    cmp  x22, x0
+    b.eq seq12_cnt
+    b    seq12_bad
+seq12_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #3531603977
+    cmp  x4, x0
+    b.eq seq12_w0
+    b    seq12_bad
+seq12_w0:
+    ldr  w4, [x3, #4]
+    mov  x0, #4072296457
+    cmp  x4, x0
+    b.eq seq12_w1
+    b    seq12_bad
+seq12_w1:
+    b    seq12_next
+seq12_bad:
+    add  x21, x21, #1
+    mov  x25, #10012
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq12_next:
+    ; seq case 13: v=9223090566172966912 -> 3 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #9223090566172966912
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #3
+    cmp  x22, x0
+    b.eq seq13_cnt
+    b    seq13_bad
+seq13_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #3531603977
+    cmp  x4, x0
+    b.eq seq13_w0
+    b    seq13_bad
+seq13_w0:
+    ldr  w4, [x3, #4]
+    mov  x0, #4072669161
+    cmp  x4, x0
+    b.eq seq13_w1
+    b    seq13_bad
+seq13_w1:
+    ldr  w4, [x3, #8]
+    mov  x0, #4075814889
+    cmp  x4, x0
+    b.eq seq13_w2
+    b    seq13_bad
+seq13_w2:
+    b    seq13_next
+seq13_bad:
+    add  x21, x21, #1
+    mov  x25, #10013
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq13_next:
+    ; seq case 14: v=4294967296 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #4294967296
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq14_cnt
+    b    seq14_bad
+seq14_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #2992636905
+    cmp  x4, x0
+    b.eq seq14_w0
+    b    seq14_bad
+seq14_w0:
+    b    seq14_next
+seq14_bad:
+    add  x21, x21, #1
+    mov  x25, #10014
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq14_next:
+    ; seq case 15: v=6149065700854988800 -> 3 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #6149065700854988800
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #3
+    cmp  x22, x0
+    b.eq seq15_cnt
+    b    seq15_bad
+seq15_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #3531603977
+    cmp  x4, x0
+    b.eq seq15_w0
+    b    seq15_bad
+seq15_w0:
+    ldr  w4, [x3, #4]
+    mov  x0, #4074493353
+    cmp  x4, x0
+    b.eq seq15_w1
+    b    seq15_bad
+seq15_w1:
+    ldr  w4, [x3, #8]
+    mov  x0, #4075465385
+    cmp  x4, x0
+    b.eq seq15_w2
+    b    seq15_bad
+seq15_w2:
+    b    seq15_next
+seq15_bad:
+    add  x21, x21, #1
+    mov  x25, #10015
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq15_next:
+    ; seq case 16: v=209933706461184 -> 2 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #209933706461184
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #2
+    cmp  x22, x0
+    b.eq seq16_cnt
+    b    seq16_bad
+seq16_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #3531603977
+    cmp  x4, x0
+    b.eq seq16_w0
+    b    seq16_bad
+seq16_w0:
+    ldr  w4, [x3, #4]
+    mov  x0, #4074233321
+    cmp  x4, x0
+    b.eq seq16_w1
+    b    seq16_bad
+seq16_w1:
+    b    seq16_next
+seq16_bad:
+    add  x21, x21, #1
+    mov  x25, #10016
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq16_next:
+    ; seq case 17: v=2147483647 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #2147483647
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq17_cnt
+    b    seq17_bad
+seq17_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #2990570473
+    cmp  x4, x0
+    b.eq seq17_w0
+    b    seq17_bad
+seq17_w0:
+    b    seq17_next
+seq17_bad:
+    add  x21, x21, #1
+    mov  x25, #10017
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq17_next:
+    ; seq case 18: v=-191 -> 1 words
+    lea  x2, seqbuf
+    mov  x1, #0
+    str  x1, [x2, #16]
+    mov  x0, #9
+    mov  x1, #-191
+    call enc_mov_imm_seq
+    mov  x22, x0
+    mov  x0, #1
+    cmp  x22, x0
+    b.eq seq18_cnt
+    b    seq18_bad
+seq18_cnt:
+    lea  x2, seqbuf
+    ldr  x3, [x2, #8]
+    ldr  w4, [x3, #0]
+    mov  x0, #2457868233
+    cmp  x4, x0
+    b.eq seq18_w0
+    b    seq18_bad
+seq18_w0:
+    b    seq18_next
+seq18_bad:
+    add  x21, x21, #1
+    mov  x25, #10018
+    mov  x0, x25
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, spc
+    mov  x2, #1
+    call sys_write
+seq18_next:
+    ; report: fails= <n>
+    mov  x0, #1
+    lea  x1, pre
+    mov  x2, #7
+    call sys_write
+    mov  x0, x21
+    lea  x1, numbuf
+    call u32_dec
+    mov  x2, x0
+    mov  x0, #1
+    lea  x1, numbuf
+    call sys_write
+    mov  x0, #1
+    lea  x1, nl
+    mov  x2, #1
+    call sys_write
+    cmp  x21, #0
+    b.eq t2_pass
+    exit #1
+t2_pass:
+    exit #9
+.data
+pre:    .asciz "fails= "
+numbuf: .zero 16
+seqbuf: .zero 128
+spc:    .asciz " "
+nl:     .asciz "\n"

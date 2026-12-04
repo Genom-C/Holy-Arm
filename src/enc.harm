@@ -440,21 +440,16 @@ endfn
 
 fn enc_sbfm
     mov  x6, #318767104
-    mov  x5, #0
-    lsl  x5, x3, #31
-    orr  x6, x6, x5
-    mov  x5, #0
-    lsl  x5, x2, #22
-    orr  x6, x6, x5
-    mov  x5, #0
-    lsl  x5, x4, #16
-    orr  x6, x6, x5
-    mov  x5, #0
-    lsl  x5, x5, #10
-    orr  x6, x6, x5
-    mov  x5, #0
-    lsl  x5, x1, #5
-    orr  x6, x6, x5
+    lsl  x7, x3, #31
+    orr  x6, x6, x7
+    lsl  x7, x2, #22
+    orr  x6, x6, x7
+    lsl  x7, x4, #16
+    orr  x6, x6, x7
+    lsl  x7, x5, #10
+    orr  x6, x6, x7
+    lsl  x7, x1, #5
+    orr  x6, x6, x7
     orr  x6, x6, x0
     mov  x0, x6
     ret
@@ -462,21 +457,16 @@ endfn
 
 fn enc_bfm
     mov  x6, #855638016
-    mov  x5, #0
-    lsl  x5, x3, #31
-    orr  x6, x6, x5
-    mov  x5, #0
-    lsl  x5, x2, #22
-    orr  x6, x6, x5
-    mov  x5, #0
-    lsl  x5, x4, #16
-    orr  x6, x6, x5
-    mov  x5, #0
-    lsl  x5, x5, #10
-    orr  x6, x6, x5
-    mov  x5, #0
-    lsl  x5, x1, #5
-    orr  x6, x6, x5
+    lsl  x7, x3, #31
+    orr  x6, x6, x7
+    lsl  x7, x2, #22
+    orr  x6, x6, x7
+    lsl  x7, x4, #16
+    orr  x6, x6, x7
+    lsl  x7, x5, #10
+    orr  x6, x6, x7
+    lsl  x7, x1, #5
+    orr  x6, x6, x7
     orr  x6, x6, x0
     mov  x0, x6
     ret
@@ -484,21 +474,16 @@ endfn
 
 fn enc_ubfm
     mov  x6, #1392508928
-    mov  x5, #0
-    lsl  x5, x3, #31
-    orr  x6, x6, x5
-    mov  x5, #0
-    lsl  x5, x2, #22
-    orr  x6, x6, x5
-    mov  x5, #0
-    lsl  x5, x4, #16
-    orr  x6, x6, x5
-    mov  x5, #0
-    lsl  x5, x5, #10
-    orr  x6, x6, x5
-    mov  x5, #0
-    lsl  x5, x1, #5
-    orr  x6, x6, x5
+    lsl  x7, x3, #31
+    orr  x6, x6, x7
+    lsl  x7, x2, #22
+    orr  x6, x6, x7
+    lsl  x7, x4, #16
+    orr  x6, x6, x7
+    lsl  x7, x5, #10
+    orr  x6, x6, x7
+    lsl  x7, x1, #5
+    orr  x6, x6, x7
     orr  x6, x6, x0
     mov  x0, x6
     ret
@@ -506,6 +491,9 @@ endfn
 
 fn enc_udiv
     mov  x6, #448792576
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
     mov  x5, #0
     lsl  x5, x2, #16
     orr  x6, x6, x5
@@ -520,6 +508,9 @@ endfn
 fn enc_sdiv
     mov  x6, #448793600
     mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
     lsl  x5, x2, #16
     orr  x6, x6, x5
     mov  x5, #0
@@ -532,6 +523,9 @@ endfn
 
 fn enc_madd
     mov  x6, #452984832
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
     mov  x5, #0
     lsl  x5, x2, #16
     orr  x6, x6, x5
@@ -549,6 +543,9 @@ endfn
 fn enc_msub
     mov  x6, #453017600
     mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
     lsl  x5, x2, #16
     orr  x6, x6, x5
     mov  x5, #0
@@ -564,6 +561,9 @@ endfn
 
 fn enc_csel
     mov  x6, #444596224
+    mov  x5, #0
+    lsl  x5, x4, #31
+    orr  x6, x6, x5
     mov  x5, #0
     lsl  x5, x2, #16
     orr  x6, x6, x5
@@ -581,6 +581,9 @@ endfn
 fn enc_csinc
     mov  x6, #444597248
     mov  x5, #0
+    lsl  x5, x4, #31
+    orr  x6, x6, x5
+    mov  x5, #0
     lsl  x5, x2, #16
     orr  x6, x6, x5
     mov  x5, #0
@@ -595,7 +598,10 @@ fn enc_csinc
 endfn
 
 fn enc_csinv
-    mov  x6, #444598272
+    mov  x6, #0x5A800000
+    mov  x5, #0
+    lsl  x5, x4, #31
+    orr  x6, x6, x5
     mov  x5, #0
     lsl  x5, x2, #16
     orr  x6, x6, x5
@@ -611,7 +617,10 @@ fn enc_csinv
 endfn
 
 fn enc_csneg
-    mov  x6, #444599296
+    mov  x6, #0x5A800400
+    mov  x5, #0
+    lsl  x5, x4, #31
+    orr  x6, x6, x5
     mov  x5, #0
     lsl  x5, x2, #16
     orr  x6, x6, x5
@@ -840,6 +849,7 @@ endfn
 
 ; ---- enc_ls_wback: size(x0), opc(x1), rn(x2), rt(x3), imm9(x4), post(x5)
 fn enc_ls_wback
+    mov  x7, x5               ; keep the post flag (x5 is reused below)
     lsl  x6, x0, #30
     orr  x6, x6, 0x38000000
     lsl  x5, x1, #22
@@ -849,7 +859,7 @@ fn enc_ls_wback
     lsl  x5, x2, #5
     orr  x6, x6, x5
     orr  x6, x6, x3
-    cmp  x5, #0
+    cmp  x7, #0
     b.eq enc_ls_wback_pre
     orr  x6, x6, 0x400
     mov  x0, x6
@@ -892,7 +902,7 @@ endfn
 fn enc_ldr_reg
     mov  x6, #0
     lsl  x6, x0, #30
-    mov  x5, #0x38206800
+    mov  x5, #0x38606800
     orr  x6, x6, x5
     lsl  x5, x3, #16
     orr  x6, x6, x5
@@ -1032,3 +1042,834 @@ sn_cntfrq:  .asciz "cntfrq_el0"
 sn_midr:    .asciz "midr_el1"
 sn_ctr:     .asciz "ctr_el0"
 sn_dczid:   .asciz "dczid_el0"
+
+; ==================== v1.1 encoder extensions ====================
+; mov register / mvn / immediate and variable shifts / extends /
+; mul aliases / cset family / ccmp / exclusive + LSE atomics /
+; barriers / cache ops / bitmask immediates / move-immediate seq.
+
+; ---- enc_mov_reg: rd(x0), rm(x1), sf(x2)  == orr rd, xzr, rm
+fn enc_mov_reg
+    mov  x6, #0x2A000000
+    mov  x5, #0
+    lsl  x5, x2, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #16
+    orr  x6, x6, x5
+    mov  x5, #31
+    lsl  x5, x5, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_mvn: rd(x0), rm(x1), sf(x2)  == orn rd, xzr, rm
+fn enc_mvn
+    mov  x6, #0x2A200000
+    mov  x5, #0
+    lsl  x5, x2, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #16
+    orr  x6, x6, x5
+    mov  x5, #31
+    lsl  x5, x5, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_lsl_imm: rd(x0), rn(x1), n(x2), sf(x3) -> UBFM alias
+fn enc_lsl_imm
+    mov  x6, x3
+    lsl  x6, x6, #5
+    add  x6, x6, #32            ; size
+    sub  x5, x6, #1             ; size - 1
+    sub  x5, x5, x2             ; imms
+    sub  x4, x6, x2             ; size - n
+    sub  x7, x6, #1             ; size - 1
+    and  x4, x4, x7             ; immr
+    mov  x2, x3                 ; N
+    b    enc_ubfm
+endfn
+
+; ---- enc_lsr_imm: rd(x0), rn(x1), n(x2), sf(x3)
+fn enc_lsr_imm
+    mov  x6, x3
+    lsl  x6, x6, #5
+    add  x6, x6, #32            ; size
+    sub  x5, x6, #1             ; imms
+    mov  x4, x2                 ; immr
+    mov  x2, x3                 ; N
+    b    enc_ubfm
+endfn
+
+; ---- enc_asr_imm: rd(x0), rn(x1), n(x2), sf(x3)
+fn enc_asr_imm
+    mov  x6, x3
+    lsl  x6, x6, #5
+    add  x6, x6, #32            ; size
+    sub  x5, x6, #1             ; imms
+    mov  x4, x2                 ; immr
+    mov  x2, x3                 ; N
+    b    enc_sbfm
+endfn
+
+; ---- enc_uxtb / enc_uxth: rd(x0), rn(x1)
+fn enc_uxtb
+    mov  x2, #0
+    mov  x3, #0
+    mov  x4, #0
+    mov  x5, #7
+    b    enc_ubfm
+endfn
+
+fn enc_uxth
+    mov  x2, #0
+    mov  x3, #0
+    mov  x4, #0
+    mov  x5, #15
+    b    enc_ubfm
+endfn
+
+; ---- enc_sxtb / enc_sxth: rd(x0), rn(x1), sf(x2)
+fn enc_sxtb
+    mov  x3, x2
+    mov  x4, #0
+    mov  x5, #7
+    b    enc_sbfm
+endfn
+
+fn enc_sxth
+    mov  x3, x2
+    mov  x4, #0
+    mov  x5, #15
+    b    enc_sbfm
+endfn
+
+; ---- enc_sxtw: rd(x0), rn(x1)
+fn enc_sxtw
+    mov  x2, #1
+    mov  x3, #1
+    mov  x4, #0
+    mov  x5, #31
+    b    enc_sbfm
+endfn
+
+; ---- enc_lslv / enc_lsrv / enc_asrv / enc_rorv: rd(x0), rn(x1), rm(x2), sf(x3)
+fn enc_lslv
+    mov  x6, #0x1AC02000
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_lsrv
+    mov  x6, #0x1AC02400
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_asrv
+    mov  x6, #0x1AC02800
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_rorv
+    mov  x6, #0x1AC02C00
+    mov  x5, #0
+    lsl  x5, x3, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_mul / enc_mneg: rd(x0), rn(x1), rm(x2), sf(x3)
+fn enc_mul
+    mov  x4, #31
+    b    enc_madd
+endfn
+
+fn enc_mneg
+    mov  x4, #31
+    b    enc_msub
+endfn
+
+; ---- enc_cset: rd(x0), cond(x1), sf(x2) == csinc rd, xzr, xzr, inv(cond)
+fn enc_cset
+    mov  x3, x1
+    eor  x3, x3, #1             ; inverted condition
+    mov  x4, x2                 ; sf
+    mov  x2, #31                ; rm
+    mov  x1, #31                ; rn
+    b    enc_csinc
+endfn
+
+; ---- enc_csetm: rd(x0), cond(x1), sf(x2) == csinv rd, xzr, xzr, inv(cond)
+fn enc_csetm
+    mov  x3, x1
+    eor  x3, x3, #1
+    mov  x4, x2
+    mov  x2, #31
+    mov  x1, #31
+    b    enc_csinv
+endfn
+
+; ---- enc_cinc: rd(x0), rn(x1), cond(x2), sf(x3)
+fn enc_cinc
+    mov  x5, x2                 ; cond
+    mov  x2, x1                 ; rm = rn
+    mov  x4, x3                 ; sf
+    mov  x3, x5
+    eor  x3, x3, #1
+    b    enc_csinc
+endfn
+
+; ---- enc_cinv: rd(x0), rn(x1), cond(x2), sf(x3)
+fn enc_cinv
+    mov  x5, x2
+    mov  x2, x1
+    mov  x4, x3
+    mov  x3, x5
+    eor  x3, x3, #1
+    b    enc_csinv
+endfn
+
+; ---- enc_cneg: rd(x0), rn(x1), cond(x2), sf(x3)
+fn enc_cneg
+    mov  x5, x2
+    mov  x2, x1
+    mov  x4, x3
+    mov  x3, x5
+    eor  x3, x3, #1
+    b    enc_csneg
+endfn
+
+; ---- enc_ccmp_reg: rn(x0), rm(x1), cond(x2), nzcv(x3), sf(x4)
+fn enc_ccmp_reg
+    mov  x6, #0x7A400000
+    mov  x5, #0
+    lsl  x5, x4, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #12
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x0, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x3
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_ccmp_imm: rn(x0), imm5(x1), cond(x2), nzcv(x3), sf(x4)
+fn enc_ccmp_imm
+    mov  x6, #0x7A400800
+    mov  x5, #0
+    lsl  x5, x4, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    and  x5, x1, #31
+    lsl  x5, x5, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #12
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x0, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x3
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_ccmn_reg: rn(x0), rm(x1), cond(x2), nzcv(x3), sf(x4)
+fn enc_ccmn_reg
+    mov  x6, #0x3A400000
+    mov  x5, #0
+    lsl  x5, x4, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #12
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x0, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x3
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_ccmn_imm: rn(x0), imm5(x1), cond(x2), nzcv(x3), sf(x4)
+fn enc_ccmn_imm
+    mov  x6, #0x3A400800
+    mov  x5, #0
+    lsl  x5, x4, #31
+    orr  x6, x6, x5
+    mov  x5, #0
+    and  x5, x1, #31
+    lsl  x5, x5, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #12
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x0, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x3
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_ldxr: rt(x0), rn(x1), sf(x2)
+fn enc_ldxr
+    mov  x6, #0x885F7C00
+    mov  x5, #0
+    lsl  x5, x2, #30
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_stxr: rs(x0), rt(x1), rn(x2), sf(x3)
+fn enc_stxr
+    mov  x6, #0x88007C00
+    mov  x5, #0
+    lsl  x5, x3, #30
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x0, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x1
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_ldaxr: rt(x0), rn(x1), sf(x2)
+fn enc_ldaxr
+    mov  x6, #0x885FFC00
+    mov  x5, #0
+    lsl  x5, x2, #30
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x1, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x0
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_stlxr: rs(x0), rt(x1), rn(x2), sf(x3)
+fn enc_stlxr
+    mov  x6, #0x8800FC00
+    mov  x5, #0
+    lsl  x5, x3, #30
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x0, #16
+    orr  x6, x6, x5
+    mov  x5, #0
+    lsl  x5, x2, #5
+    orr  x6, x6, x5
+    orr  x6, x6, x1
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_lse: op(x0), rs(x1), rt(x2), rn(x3), sf(x4), a(x5), r(x6)
+fn enc_lse
+    mov  x7, x4
+    add  x7, x7, #2
+    lsl  x7, x7, #30            ; size
+    mov  x8, #0x38200000
+    orr  x7, x7, x8
+    lsl  x8, x5, #23
+    orr  x7, x7, x8             ; acquire
+    lsl  x8, x6, #22
+    orr  x7, x7, x8             ; release
+    lsl  x8, x1, #16
+    orr  x7, x7, x8             ; rs
+    lsl  x8, x0, #12
+    orr  x7, x7, x8             ; op
+    lsl  x8, x3, #5
+    orr  x7, x7, x8             ; rn
+    orr  x7, x7, x2             ; rt
+    mov  x0, x7
+    ret
+endfn
+
+; ---- enc_cas: rs(x0), rt(x1), rn(x2), sf(x3), a(x4), r(x5)
+fn enc_cas
+    mov  x6, x3
+    add  x6, x6, #2
+    lsl  x6, x6, #30            ; size
+    mov  x7, #0x0E200000
+    orr  x6, x6, x7
+    lsl  x7, x4, #23
+    orr  x6, x6, x7             ; acquire
+    lsl  x7, x5, #22
+    orr  x6, x6, x7             ; release
+    lsl  x7, x0, #16
+    orr  x6, x6, x7             ; rs
+    mov  x7, #31
+    lsl  x7, x7, #10
+    orr  x6, x6, x7
+    lsl  x7, x2, #5
+    orr  x6, x6, x7             ; rn
+    orr  x6, x6, x1             ; rt
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_barrier_opt: x0 = name -> x0 = option code or -1
+fn enc_barrier_opt
+    push x19, x20
+    mov  x19, x0
+    mov  x20, #0
+bo_loop:
+    lea  x1, barrier_names
+    lsl  x2, x20, #3
+    ldr  x1, [x1, x2]
+    cmp  x1, #0
+    b.eq bo_miss
+    mov  x0, x19
+    call str_eq
+    cmp  x0, #1
+    b.eq bo_hit
+    add  x20, x20, #1
+    b    bo_loop
+bo_hit:
+    lea  x1, barrier_vals
+    lsl  x2, x20, #3
+    ldr  x0, [x1, x2]
+    pop  x19, x20
+    ret
+bo_miss:
+    mov  x0, #-1
+    pop  x19, x20
+    ret
+endfn
+
+.data
+barrier_names:
+    .quad bn_sy, bn_st, bn_ld, bn_ish, bn_ishst, bn_ishld
+    .quad bn_nsh, bn_nshst, bn_nshld, bn_osh, bn_oshst, bn_oshld
+    .quad 0
+barrier_vals:
+    .quad 0xF, 0xE, 0xD, 0xB, 0xA, 0x9, 0x7, 0x6, 0x5, 0x3, 0x2, 0x1
+bn_sy:   .asciz "sy"
+bn_st:   .asciz "st"
+bn_ld:   .asciz "ld"
+bn_ish:  .asciz "ish"
+bn_ishst:.asciz "ishst"
+bn_ishld:.asciz "ishld"
+bn_nsh:  .asciz "nsh"
+bn_nshst:.asciz "nshst"
+bn_nshld:.asciz "nshld"
+bn_osh:  .asciz "osh"
+bn_oshst:.asciz "oshst"
+bn_oshld:.asciz "oshld"
+
+; ---- enc_dmb: opt(x0)
+fn enc_dmb
+    mov  x6, #0xD5033080
+    lsl  x5, x0, #8
+    orr  x6, x6, x5
+    mov  x5, #0xBF
+    orr  x6, x6, x5
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_dsb: opt(x0)
+fn enc_dsb
+    mov  x6, #0xD5033080
+    lsl  x5, x0, #8
+    orr  x6, x6, x5
+    mov  x5, #0x9F
+    orr  x6, x6, x5
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_isb
+    mov  x0, #0xD5033FDF
+    ret
+endfn
+
+fn enc_nop
+    mov  x0, #0xD503201F
+    ret
+endfn
+
+fn enc_ic_iallu
+    mov  x0, #0xD508751F
+    ret
+endfn
+
+; ---- enc_ic_ivau: rn(x0)
+fn enc_ic_ivau
+    mov  x6, #0xD50B7520
+    lsl  x5, x0, #5
+    orr  x6, x6, x5
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_dc_zva / cvac / civac / cvau: rn(x0)
+fn enc_dc_zva
+    mov  x6, #0xD50B7420
+    lsl  x5, x0, #5
+    orr  x6, x6, x5
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_dc_cvac
+    mov  x6, #0xD50B7A20
+    lsl  x5, x0, #5
+    orr  x6, x6, x5
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_dc_civac
+    mov  x6, #0xD50B7E20
+    lsl  x5, x0, #5
+    orr  x6, x6, x5
+    mov  x0, x6
+    ret
+endfn
+
+fn enc_dc_cvau
+    mov  x6, #0xD50B7B20
+    lsl  x5, x0, #5
+    orr  x6, x6, x5
+    mov  x0, x6
+    ret
+endfn
+
+; ---- enc_ror_n: x(x0), r(x1), n(x2) -> rotate right inside n-bit window
+fn enc_ror_n
+    udiv x3, x1, x2
+    mul  x3, x3, x2
+    sub  x1, x1, x3             ; r %= n
+    cmp  x1, #0
+    b.eq rn_done
+    mov  x3, x2
+    sub  x3, x3, x1             ; n - r
+    lsr  x4, x0, x1
+    lsl  x5, x0, x3
+    orr  x4, x4, x5
+    mov  x5, #1
+    lsl  x5, x5, x2
+    sub  x5, x5, #1             ; mask
+    and  x0, x4, x5
+rn_done:
+    ret
+endfn
+
+; ---- enc_bitmask: imm(x0), sf(x1) -> (nb<<44)|(s<<22)|r  or -1
+; Canonical inverse of DecodeBitMasks (Arm ARM C6.2.89).
+fn enc_bitmask
+    push x30, x9, x19, x20, x21, x22, x23, x24, x25, x26, x27, x28
+    mov  x19, x0                ; value
+    cmp  x1, #0
+    b.eq bm32
+    mov  x20, #64
+    b    bm_mask
+bm32:
+    mov  x20, #32
+bm_mask:
+    mov  x22, #1
+    lsl  x22, x22, x20
+    sub  x22, x22, #1
+    and  x19, x19, x22          ; value &= mask
+    cmp  x19, #0
+    b.eq bm_fail
+    cmp  x19, x22
+    b.eq bm_fail
+    mov  x21, #2                ; esize
+bm_esize_loop:
+    cmp  x21, x20
+    b.gt bm_fail
+    mov  x0, #1
+    lsl  x0, x0, x21
+    sub  x0, x0, #1             ; emask
+    and  x22, x19, x0           ; w
+    cmp  x22, #0
+    b.eq bm_next
+    cmp  x22, x0
+    b.eq bm_next
+    mov  x23, #0                ; rr
+    mov  x24, #0                ; found
+bm_rr_loop:
+    cmp  x23, x21
+    b.ge bm_rr_done
+    mov  x0, x22
+    mov  x1, x23
+    mov  x2, x21
+    call enc_ror_n              ; rot
+    cmp  x0, #0
+    b.eq bm_rr_adv
+    mov  x7, x0
+    add  x7, x7, #1
+    and  x7, x7, x0
+    cmp  x7, #0
+    b.ne bm_rr_adv              ; not a contiguous run
+    mov  x26, x0                ; rot
+    mov  x25, #0                ; s
+bm_bl_loop:
+    cmp  x26, #0
+    b.eq bm_bl_done
+    lsr  x26, x26, #1
+    add  x25, x25, #1
+    b    bm_bl_loop
+bm_bl_done:
+    mov  x24, #1                ; found
+    mov  x27, x23               ; r
+    b    bm_rr_done
+bm_rr_adv:
+    add  x23, x23, #1
+    b    bm_rr_loop
+bm_rr_done:
+    cmp  x24, #0
+    b.eq bm_next
+    cmp  x25, #0
+    b.eq bm_next
+    cmp  x25, x21
+    b.ge bm_next
+    sub  x0, x21, x27           ; esize - r
+    cmp  x0, x21
+    b.ne bm_immr_ok
+    mov  x0, #0
+bm_immr_ok:
+    mov  x28, x0                ; immr
+    mov  x0, #1
+    lsl  x0, x0, x25
+    sub  x0, x0, #1             ; (1<<s)-1
+    mov  x1, x28
+    mov  x2, x21
+    call enc_ror_n              ; wm
+    mov  x7, x0                 ; wm
+    mov  x8, #0                 ; tiled
+    mov  x9, x20
+    udiv x9, x9, x21            ; copies
+bm_tiled_loop:
+    cmp  x9, #0
+    b.eq bm_tiled_done
+    lsl  x8, x8, x21
+    orr  x8, x8, x7
+    sub  x9, x9, #1
+    b    bm_tiled_loop
+bm_tiled_done:
+    cmp  x8, x19
+    b.ne bm_next
+    cmp  x21, #64
+    b.ne bm_accept
+    sub  x7, x25, #1
+    cmp  x7, #32
+    b.lt bm_accept
+    cmp  x7, #47
+    b.le bm_next                ; reserved encoding
+bm_accept:
+    cmp  x21, #64
+    b.ne bm_small
+    sub  x7, x25, #1
+    mov  x0, #1
+    lsl  x0, x0, #44            ; nb = 1
+    lsl  x8, x7, #22
+    orr  x0, x0, x8
+    orr  x0, x0, x28
+    b    bm_end
+bm_small:
+    mov  x7, #64
+    sub  x7, x7, x21
+    lsl  x7, x7, #1
+    mov  x8, #64
+    sub  x7, x7, x8
+    add  x7, x7, x25
+    sub  x7, x7, #1             ; imms = (64 - 2*esize) + (s-1)
+    mov  x0, #0                 ; nb = 0
+    lsl  x8, x7, #22
+    orr  x0, x0, x8
+    orr  x0, x0, x28
+    b    bm_end
+bm_next:
+    lsl  x21, x21, #1
+    b    bm_esize_loop
+bm_fail:
+    mov  x0, #-1
+bm_end:
+    pop  x30, x9, x19, x20, x21, x22, x23, x24, x25, x26, x27, x28
+    ret
+endfn
+
+; ---- enc_mov_imm_seq: rd(x0), v(x1), outbuf(x2) -> word count
+; Deterministic recipe:
+;   1. 0 <= v <= 0xFFFF                -> movz
+;   2. -0x10000 <= v < 0               -> movn (~v)&0xFFFF
+;   3. bitmask-encodable               -> orr xd, xzr, #imm
+;   4. otherwise movz + movk chain
+; mis_word: word value arrives in x1; appends it to the out buffer.
+fn enc_mov_imm_seq
+    push x30, x19, x20, x21, x22
+    mov  x19, x0                ; rd
+    mov  x20, x1                ; v
+    mov  x21, x2                ; buf
+    mov  x22, #0                ; count
+    cmp  x20, #0
+    b.lt mis_neg
+    mov  x7, #0xFFFF
+    cmp  x20, x7
+    b.gt mis_big
+    mov  x0, x19
+    mov  x1, x20
+    mov  x2, #0                 ; hw
+    mov  x3, #0
+    call enc_movz
+    mov  x1, x0
+    bl   mis_word
+    mov  x0, #1
+    pop  x30, x19, x20, x21, x22
+    ret
+mis_neg:
+    mov  x7, #-65536
+    cmp  x20, x7
+    b.lt mis_big
+    mvn  x1, x20                ; ~v
+    mov  x7, #0xFFFF
+    and  x1, x1, x7
+    mov  x0, x19
+    mov  x2, #0                 ; hw
+    mov  x3, #0
+    call enc_movn
+    mov  x1, x0
+    bl   mis_word
+    mov  x0, #1
+    pop  x30, x19, x20, x21, x22
+    ret
+mis_big:
+    mov  x0, x20
+    mov  x1, #1
+    call enc_bitmask
+    cmp  x0, #-1
+    b.eq mis_chain
+    ; unpack bm = (nb<<44)|(s<<22)|r, pack as nb<<22 | r<<16 | s<<10
+    mov  x7, x0
+    and  x1, x7, #0x3FFFFF      ; r
+    lsl  x1, x1, #16
+    lsr  x8, x7, #22
+    and  x8, x8, #0x3FFFFF      ; s
+    lsl  x8, x8, #10
+    orr  x1, x1, x8
+    lsr  x8, x7, #44            ; nb
+    lsl  x8, x8, #22
+    orr  x1, x1, x8             ; packed fields
+    mov  x2, x1
+    mov  x0, x19                ; rd
+    mov  x1, #31                ; rn = xzr
+    mov  x3, #1                 ; sf
+    call enc_orr_imm
+    mov  x1, x0
+    bl   mis_word
+    mov  x0, #1
+    pop  x30, x19, x20, x21, x22
+    ret
+mis_chain:
+    mov  x0, x19
+    mov  x1, x20
+    mov  x7, #0xFFFF
+    and  x1, x1, x7
+    mov  x2, #0
+    mov  x3, #0
+    call enc_movz
+    mov  x1, x0
+    bl   mis_word
+    add  x22, x22, #1
+    mov  x23, #1                ; hw
+    mov  x24, #16               ; shift
+mis_hw_loop:
+    mov  x0, x20
+    lsr  x0, x0, x24
+    mov  x7, #0xFFFF
+    and  x0, x0, x7
+    cmp  x0, #0
+    b.eq mis_hw_next
+    push x0
+    mov  x0, x19
+    pop  x1
+    mov  x2, x23
+    mov  x3, #0
+    call enc_movk
+    mov  x1, x0
+    bl   mis_word
+    add  x22, x22, #1
+mis_hw_next:
+    add  x23, x23, #1
+    add  x24, x24, #16
+    cmp  x23, #3
+    b.le mis_hw_loop
+    mov  x0, x22
+    pop  x30, x19, x20, x21, x22
+    ret
+mis_word:
+    push x30
+    mov  x0, x21
+    call buf_word
+    pop  x30
+    ret
+endfn
